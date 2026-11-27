@@ -73,7 +73,7 @@ struct FringeTrackerCommand{
 #define PHASORSAVERAGECONFIG 0x02
 struct PhasorsAverageConfig{
   int32_t version;
-  enum class AverageType: uint8_t{Boxcar=1,LeakyBox=2};
+  enum class AverageType: uint8_t{None=0,Boxcar=1,LeakyBox=2};
   AverageType avgType;
   float tavg;
   int32_t stride;
@@ -198,7 +198,13 @@ private:
   uint32_t _size2; // only valid after call to read1()
 };
 
-#define OUTPUTCONFIG 0x0B
+#define BASELINE2DELAYLINELINEARCONFIG 0x0B
+struct Baseline2DelaylineLinearConfig{
+  int32_t version; // The phasors version that this is for
+  std::vector<int32_t> index;
+};
+
+#define OUTPUTCONFIG 0x0C
 struct OutputConfig{
   double Max;
   double Gain;
