@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>FringeTrackerGUI</class>
+ <widget class="QMainWindow" name="FringeTrackerGUI">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>769</width>
+    <height>806</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>FringeTrackerGUI</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QGridLayout" name="gridLayout_8">
+    <item row="4" column="2">
+     <widget class="Line" name="line_7">
+      <property name="orientation">
+       <enum>Qt::Orientation::Horizontal</enum>
+      </property>
+     </widget>
+    </item>
+    <item row="2" column="0">
+     <widget class="StateMachinesPanel" name="stateMachinesPanel"/>
+    </item>
+    <item row="4" column="0">
+     <widget class="OutputPanel" name="outputPanel"/>
+    </item>
+    <item row="0" column="5" rowspan="5">
+     <layout class="QVBoxLayout" name="verticalLayout">
+      <item>
+       <widget class="PhasorsAveragePanel" name="phasorsAveragePanel"/>
+      </item>
+      <item>
+       <widget class="Line" name="line_6">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="CalcPowerSpectrumPanel" name="calcPowerSpectrumPanel"/>
+      </item>
+      <item>
+       <widget class="Line" name="line_4">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="PowerSpectrumAveragePanel" name="powerSpectrumAveragePanel"/>
+      </item>
+      <item>
+       <widget class="Line" name="line_3">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="PowerSpectrumSmoothPanel" name="powerSpectrumSmoothPanel"/>
+      </item>
+      <item>
+       <widget class="Line" name="line_5">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="AnalyzePowerSpectrumPanel" name="analyzePowerSpectrumPanel"/>
+      </item>
+      <item>
+       <widget class="Line" name="line_10">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="DelayFilterPanel" name="delayFilterPanel"/>
+      </item>
+     </layout>
+    </item>
+    <item row="2" column="1">
+     <widget class="SnrSlidersPanel" name="snrSlidersPanel"/>
+    </item>
+    <item row="1" column="0" colspan="2">
+     <widget class="Line" name="line">
+      <property name="orientation">
+       <enum>Qt::Orientation::Horizontal</enum>
+      </property>
+     </widget>
+    </item>
+    <item row="0" column="0" colspan="2">
+     <layout class="QHBoxLayout" name="control">
+      <item>
+       <widget class="Line" name="line_8">
+        <property name="orientation">
+         <enum>Qt::Orientation::Vertical</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="FringeTrackerCommandPanel" name="fringeTrackerCommandPanel"/>
+      </item>
+     </layout>
+    </item>
+    <item row="3" column="0" colspan="2">
+     <widget class="Line" name="line_9">
+      <property name="orientation">
+       <enum>Qt::Orientation::Horizontal</enum>
+      </property>
+     </widget>
+    </item>
+    <item row="0" column="4" rowspan="5">
+     <widget class="Line" name="line_2">
+      <property name="orientation">
+       <enum>Qt::Orientation::Vertical</enum>
+      </property>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>FringeTrackerCommandPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>PhasorsAveragePanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>CalcPowerSpectrumPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>PowerSpectrumAveragePanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>PowerSpectrumSmoothPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>AnalyzePowerSpectrumPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>DelayFilterPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>StateMachinesPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>SnrSlidersPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+  <customwidget>
+   <class>OutputPanel</class>
+   <extends>QWidget</extends>
+   <header>FringeTrackerPanels.H</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+ <slots>
+  <slot>slider(int)</slot>
+  <slot>state_machine_change()</slot>
+ </slots>
+</ui>
