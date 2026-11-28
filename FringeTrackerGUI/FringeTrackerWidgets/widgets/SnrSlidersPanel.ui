@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SnrSlidersPanel</class>
+ <widget class="QWidget" name="SnrSlidersPanel">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>90</width>
+    <height>371</height>
+   </rect>
+  </property>
+  <layout class="QGridLayout" name="snrLayout">
+   <item row="0" column="0" colspan="2">
+    <layout class="QHBoxLayout" name="snrHeaderLayout" stretch="1,0">
+     <item>
+      <widget class="QLabel" name="baselineLabel">
+       <property name="text">
+        <string>N/A</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::TextFormat::PlainText</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="rangeButton">
+       <property name="minimumSize">
+        <size>
+         <width>20</width>
+         <height>20</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>20</width>
+         <height>20</height>
+        </size>
+       </property>
+       <property name="toolTip">
+        <string>Edit SNR slider endpoints</string>
+       </property>
+       <property name="accessibleName">
+        <string>Edit SNR slider endpoints</string>
+       </property>
+       <property name="text">
+        <string>…</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item row="1" column="0">
+    <widget class="QLabel" name="foundLabel">
+     <property name="accessibleName">
+      <string>Found SNR</string>
+     </property>
+     <property name="text">
+      <string>&lt;html&gt;SNR&lt;sub&gt;F&lt;/sub&gt;&lt;/html&gt;</string>
+     </property>
+     <property name="buddy">
+      <cstring>foundSlider</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QLabel" name="lostLabel">
+     <property name="accessibleName">
+      <string>Lost SNR</string>
+     </property>
+     <property name="text">
+      <string>&lt;html&gt;SNR&lt;sub&gt;L&lt;/sub&gt;&lt;/html&gt;</string>
+     </property>
+     <property name="buddy">
+      <cstring>lostSlider</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="0" alignment="Qt::AlignmentFlag::AlignHCenter">
+    <widget class="QSlider" name="foundSlider">
+     <property name="accessibleName">
+      <string>Found SNR</string>
+     </property>
+     <property name="maximum">
+      <number>400</number>
+     </property>
+     <property name="orientation">
+      <enum>Qt::Orientation::Vertical</enum>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="1" alignment="Qt::AlignmentFlag::AlignHCenter">
+    <widget class="QSlider" name="lostSlider">
+     <property name="accessibleName">
+      <string>Lost SNR</string>
+     </property>
+     <property name="maximum">
+      <number>400</number>
+     </property>
+     <property name="orientation">
+      <enum>Qt::Orientation::Vertical</enum>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QLabel" name="foundValue">
+     <property name="text">
+      <string>—</string>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QLabel" name="lostValue">
+     <property name="text">
+      <string>—</string>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
