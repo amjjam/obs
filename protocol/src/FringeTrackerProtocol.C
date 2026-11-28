@@ -3,6 +3,30 @@
 #include <cstring>
 #include <format>
 
+size_t FringeTrackerCommand::size(){
+  return sizeof(uint8_t)+sizeof(uint8_t);
+}
+
+size_t FringeTrackerCommand::write(uint8_t *pp){
+  uint8_t *p=pp;
+  uint8_t t=FRINGETRACKERCOMMAND;
+  std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  std::memcpy(p,&cmd,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  return p-pp;
+}
+
+size_t FringeTrackerCommand::read(uint8_t *pp){
+  uint8_t *p=pp;
+  uint8_t t;
+  std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  if(t!=FRINGETRACKERCOMMAND)
+    throw std::runtime_error
+      (std::format("Invalid sync byte for struct FringeTrackerCommand. "
+		   "Expected 0x{:02X}, got 0x{:02X}",FRINGETRACKERCOMMAND,t));
+  std::memcpy(&cmd,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  return p-pp;
+}
+
 size_t PhasorsAverageConfig::size(){
   return sizeof(uint8_t)+sizeof(int32_t)+sizeof(uint8_t)+sizeof(float)
     +sizeof(int32_t);
@@ -273,9 +297,9 @@ size_t StateMachinesConfig::write(uint8_t *pp){
   uint8_t t=STATEMACHINESCONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
   std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
-  uint32_t s=size2();
-  std::memcpy(p,&s,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  s=bc.size();
+  //uint32_t s=size2();
+  //std::memcpy(p,&s,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  uint32_t s=bc.size();
   std::memcpy(p,&s,sizeof(uint32_t)); p+=sizeof(uint32_t);
   for(size_t i=0;i<bc.size();i++){
     std::memcpy(p,&bc[i].SNRFound,sizeof(float)); p+=sizeof(float);
@@ -288,12 +312,14 @@ size_t StateMachinesConfig::write(uint8_t *pp){
   std::memcpy(p,&sc.Amax,sizeof(double)); p+=sizeof(double);
   std::memcpy(p,&sc.step,sizeof(double)); p+=sizeof(double);
   std::memcpy(p,&sc.factor,sizeof(double)); p+=sizeof(double);
+  for(const auto& baseline:bc)
+    *p++=(baseline.track!=0);
   std::memcpy(p,&stride,sizeof(int32_t)); p+=sizeof(int32_t);
   return p-pp;
 }
 
 size_t StateMachinesConfig::size1(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(uint32_t);
+  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(int32_t);
 }
 
 size_t StateMachinesConfig::read1(uint8_t *pp){
@@ -302,19 +328,23 @@ size_t StateMachinesConfig::read1(uint8_t *pp){
   if(t!=STATEMACHINESCONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct StateMachineConfig. Expected 0x{:02X}, got 0x{:02X}",STATEMACHINESCONFIG,t));
   std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
-  std::memcpy(&_size2,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  //std::memcpy(&_size2,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  uint32_t n;
+  std::memcpy(&n,p,sizeof(int32_t)); p+=sizeof(int32_t);
+  bc.resize(n);
   return p-pp;
 }
 
 size_t StateMachinesConfig::size2(){
-  return sizeof(uint32_t)+bc.size()*(2*sizeof(float)+2*sizeof(int32_t))+sizeof(int32_t)+4*sizeof(double)+sizeof(int32_t);
+  return bc.size()*(2*sizeof(float)+2*sizeof(int32_t)+sizeof(uint8_t))
+    +sizeof(int32_t)+4*sizeof(double)+sizeof(int32_t);
 }
 
 size_t StateMachinesConfig::read2(uint8_t *pp){
   uint8_t *p=pp;
-  uint32_t n;
-  std::memcpy(&n,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  bc.resize(n);
+  //uint32_t n;
+  //std::memcpy(&n,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  //bc.resize(n);
   for(size_t i=0;i<bc.size();i++){
     std::memcpy(&bc[i].SNRFound,p,sizeof(float)); p+=sizeof(float);
     std::memcpy(&bc[i].SNRLost,p,sizeof(float)); p+=sizeof(float);
@@ -326,6 +356,8 @@ size_t StateMachinesConfig::read2(uint8_t *pp){
   std::memcpy(&sc.Amax,p,sizeof(double)); p+=sizeof(double);
   std::memcpy(&sc.step,p,sizeof(double)); p+=sizeof(double);
   std::memcpy(&sc.factor,p,sizeof(double)); p+=sizeof(double);
+  for(auto& baseline:bc)
+    baseline.track=(*p++!=0);
   std::memcpy(&stride,p,sizeof(int32_t)); p+=sizeof(int32_t);
   return p-pp;
 }

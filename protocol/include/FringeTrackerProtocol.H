@@ -68,6 +68,9 @@
 struct FringeTrackerCommand{
   enum class CommandType: uint8_t {Start=1,Stop=2};
   uint8_t cmd;
+  size_t size();
+  size_t write(uint8_t *);
+  size_t read(uint8_t *);
 };
 
 #define PHASORSAVERAGECONFIG 0x02
@@ -176,6 +179,7 @@ struct StateMachinesConfig{
     float SNRLost;
     int32_t TFound;
     int32_t TLost;
+    uint8_t track=1; // 0 holds the baseline, 1 tracks it
   };
   struct SearchConfig{
     int32_t hold;
@@ -184,7 +188,7 @@ struct StateMachinesConfig{
     double step;
     double factor;
   };
-  int32_t version;
+  int32_t version=-1;
   std::vector<BaselineConfig> bc;
   SearchConfig sc;
   int32_t stride;
@@ -194,8 +198,8 @@ struct StateMachinesConfig{
   size_t read1(uint8_t *);
   size_t size2();
   size_t read2(uint8_t *);
-private:
-  uint32_t _size2; // only valid after call to read1()
+  //private:
+  //uint32_t _size2; // only valid after call to read1()
 };
 
 #define BASELINE2DELAYLINELINEARCONFIG 0x0B
