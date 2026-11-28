@@ -103,11 +103,8 @@ bool active=false;
 // Abbreviate namespace amjInterferometry
 namespace ai=amjInterferometry;
 
-// phasors version
-static int32_t pversion=-1;
-static std::mutex m_pversion;
-
 // Computation loop objects
+static int32_t pversion=0; // locked by m_ph
 static std::vector<ai::Phasors<float> > ph;
 static std::mutex m_ph;
 static PhasorsAverage pha;
@@ -223,26 +220,25 @@ int main(int argc, char *argv[]){
 	ph[j].read1(packet.read(ph[j].memsize1()));
 	ph[j].read2(packet.read(ph[j].memsize2()));
       }
-    }
-    if(new_pversion!=pversion){
-      std::lock_guard<std::mutex> lock(m_pversion);
-      pha.config(ph);
-      cps.config(ph);
-      {
-	std::lock_guard<std::mutex> lock=cps.lock();
-	ps.resize(ph.size()); // cps lock when writing to ps
+      if(new_pversion!=pversion){
+	pha.config(ph);
+	cps.config(ph);
+	{
+	  std::lock_guard<std::mutex> lock=cps.lock();
+	  ps.resize(ph.size()); // cps lock when writing to ps
+	}
+	psa.config(ph.size());
+	pss.config(ph.size());
+	aps.config(ph.size());
+	df.config(ph.size());
+	sm.config(ph);
+	bm.resize(ph.size());
+	dm.resize(ph.size()+1); // We need a configuration # delaylines
+	// Configure baseline geometry - hard-coded for the time being
+	b2d2o.config(Baseline2DelaylineLinearConfig{pversion,{0,1}});
+	
+	pversion=new_pversion;
       }
-      psa.config(ph.size());
-      pss.config(ph.size());
-      aps.config(ph.size());
-      df.config(ph.size());
-      sm.config(ph);
-      bm.resize(ph.size());
-      dm.resize(ph.size()+1); // We need a configuration # delaylines
-      // Configure baseline geometry - hard-coded for the time being
-      b2d2o.config(Baseline2DelaylineLinearConfig{pversion,{0,1}});
-
-      pversion=new_pversion;
     }
     
     // Print frame count
@@ -455,20 +451,24 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
     read(p,version);
     // first verify FringeTrackerGUI has the right version
     {
-      std::lock_guard<std::mutex> lock(m_pversion);
+      std::lock_guard<std::mutex> lock(m_ph);
       if(version!=pversion){
-	c='B';
-	write(q,c);
+	std::cout << "wrong version" << std::endl;
+	write(q,'B');
 	BaselineNameConfig bnc;
 	bnc.version=pversion;
 	for(auto &iph:ph)
 	  bnc.names.push_back(iph.name());
 	bnc.write(q.write(bnc.size()));
+	write(q,'\0');
+	// Need a mutex lock here
 	s->send(q);
+	std::cout << "sent BaselineNameConfig" << std::endl;
 	return;
       }
     }
     // Read configuration packets until end
+    // In this section we may need to lock m_ph in places also and check pversion
     uint8_t cc;
     read(p,cc);
     while(cc!='\0'){
@@ -491,58 +491,67 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
 	break;
       case '2':{
 	PhasorsAverageConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	pha.config(c);
 	break;
       }
       case '3':{
 	CalcPowerSpectrumConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	cps.config(c);
 	break;
       }
       case '4':{
 	PowerSpectrumAverageConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	psa.config(c);
+	break;
       }
       case '5':{
 	PowerSpectrumSmoothingConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	pss.config(c);
+	break;
       }
       case '6':{
 	AnalyzePowerSpectrumConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	aps.config(c);
+	break;
       }
       case '7':{
 	DelayFilterConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	df.config(c);
+	break;
       }
       case '8':{
 	StateMachinesConfig c;
-	c.read1(q.read(c.size1()));
-	c.read2(q.read(c.size2()));
-	sm.config(c);
+	c.read1(p.read(c.size1()));
+	c.read2(p.read(c.size2()));
+	if(!sm.config(c)){
+	  // Send BaselineNameConfig and return
+	};
+	break;
       }
       case '9':{
 	OutputConfig c;
-	c.read(q.read(c.size()));
+	c.read(p.read(c.size()));
 	b2d2o.config(c);
+	break;
       }
       default:
-	throw std::runtime_error(std::format("FringeTracker::server_session_receive:"
-					     " unknown section: {} ({:#x}).",c,
-					     static_cast<uint8_t>(c)));
+	throw std::runtime_error
+	  (std::format("FringeTracker::server_session_receive:"
+		       " unknown section: {} ({:#x}).",c,
+		       static_cast<uint8_t>(c)));
       }
       read(p,cc);
     }
     // respond with update packet
-    c='U';
+    std::cout << "Sending U" << std::endl;
     q.clear();
-    write(q,c);
+    write(q,'U');
     {
       std::lock_guard<std::mutex> lock(m_ph);
       if(ph.size()>0)
@@ -552,10 +561,12 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
 	t.now().write(q.write(t.size()));
       }
     }
+    write(q,'\0');
     {
       std::lock_guard<std::mutex> lock(m_frame_counter);
       memcpy(q.write(sizeof(uint32_t)),&frame_rate,sizeof(uint32_t));      
     }
+    // Need a lock on s
     s->send(q);
   }
   else if(c=='P'){ // Send power spectra
