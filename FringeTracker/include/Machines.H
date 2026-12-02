@@ -12,6 +12,7 @@
 #include <amjInterferometry.H>
 namespace ai=amjInterferometry;
 #include "../../protocol/include/FringeTrackerProtocol.H"
+#include "../../protocol/include/FringeTrackerFormat.H"
 
 /*=============================================================================
   This file contains wrapper classes for the processing objects in the
@@ -64,7 +65,7 @@ private:
   static std::unique_ptr<ai::PhasorsAverage<T>> make
   (const ai::Phasors<T>& p,const PhasorsAverageConfig& cfg);
 
-  PhasorsAverageConfig c{0,PhasorsAverageConfig::AverageType::Boxcar,1,1};
+  PhasorsAverageConfig c{PhasorsAverageConfig::AverageType::Boxcar,1,1};
   std::vector<std::unique_ptr<ai::PhasorsAverage<T>>> a;
   int32_t istride=0;
   mutable std::mutex m;
@@ -135,7 +136,7 @@ private:
   static std::unique_ptr<ai::CalcPowerSpectrum<T>> make
   (const ai::Phasors<T> &,const CalcPowerSpectrumConfig &);
 
-  CalcPowerSpectrumConfig c{0,CalcPowerSpectrumConfig::CalcType::FFT,0,0,0,1};
+  CalcPowerSpectrumConfig c{CalcPowerSpectrumConfig::CalcType::FFT,0,0,0,1};
   std::vector<ai::Phasors<T>> p;
   std::vector<std::unique_ptr<ai::CalcPowerSpectrum<T>>> a;
   mutable std::mutex m;
@@ -197,7 +198,7 @@ private:
   (const PowerSpectrumAverageConfig& cfg);
 
   PowerSpectrumAverageConfig c
-    {0,PowerSpectrumAverageConfig::AverageType::Boxcar,1};
+    {PowerSpectrumAverageConfig::AverageType::Boxcar,1};
   std::vector<std::unique_ptr<ai::PowerSpectrumAverage<T>>> a;
   mutable std::mutex m;
 };
@@ -255,7 +256,7 @@ public:
 private:
   static std::unique_ptr<ai::PowerSpectrumSmooth<T>> make
   (const PowerSpectrumSmoothingConfig& cfg);
-  PowerSpectrumSmoothingConfig c{0,PowerSpectrumSmoothingConfig::SmoothingType::None,0};
+  PowerSpectrumSmoothingConfig c{PowerSpectrumSmoothingConfig::SmoothingType::None,0};
   std::vector<std::unique_ptr<ai::PowerSpectrumSmooth<T>>> a;
   mutable std::mutex m;
 };
@@ -312,7 +313,7 @@ public:
     return std::lock_guard<std::mutex>(m);}
 
 private:
-  AnalyzePowerSpectrumConfig c{0,40};
+  AnalyzePowerSpectrumConfig c{40};
   std::vector<ai::AnalyzePowerSpectrum<T>> a;
   mutable std::mutex m;
 };
@@ -357,7 +358,7 @@ public:
 private:
   static std::unique_ptr<DelayFilter<T>> make(const DelayFilterConfig& cfg);
 
-  DelayFilterConfig c{0,DelayFilterConfig::FilterType::None,0,1};
+  DelayFilterConfig c{DelayFilterConfig::FilterType::None,0,1};
   std::vector<std::unique_ptr<DelayFilter<T>>> a;
   int32_t istride=0;
   mutable std::mutex m;
