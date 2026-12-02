@@ -12,7 +12,6 @@
 #include <amjInterferometry.H>
 namespace ai=amjInterferometry;
 #include "../../protocol/include/FringeTrackerProtocol.H"
-#include "../../protocol/include/FringeTrackerFormat.H"
 
 /*=============================================================================
   This file contains wrapper classes for the processing objects in the
