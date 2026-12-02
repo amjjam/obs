@@ -34,17 +34,14 @@
   '2' PhasorsAverageConfig
   '3' CalcPowerSpectrumConfig
   '4' PowerSpectrumAverageConfig
-  '5' PowerSpectrumSmoothConfig
+  '5' PowerSpectrumSmoothingConfig
   '6' AnalyzePowerSpectrumConfig
   '7' DelayFilterConfig
-  '8' StateMachineConfig
+  '8' StateMachinesConfig
   '9' OutputConfig
 
-  DelayMachineConfig and StateMachineConfig are composed of
-  sub-structures. Each time FringeTrackerGUI changes something in a
-  structure or a sub-structure, it will increment the version number
-  in that structure as well as the version number in its parent
-  structure.
+  DelayMachineConfig and StateMachinesConfig carry a version at the
+  top level. Their component settings carry no version fields.
 
   When FringeTracker receives a packet it does.
   Read first character. If it is 'G' then lock configuration with mutex_config.
@@ -68,14 +65,10 @@
 struct FringeTrackerCommand{
   enum class CommandType: uint8_t {Start=1,Stop=2};
   uint8_t cmd;
-  size_t size();
-  size_t write(uint8_t *);
-  size_t read(uint8_t *);
 };
 
 #define PHASORSAVERAGECONFIG 0x02
 struct PhasorsAverageConfig{
-  int32_t version;
   enum class AverageType: uint8_t{None=0,Boxcar=1,LeakyBox=2};
   AverageType avgType;
   float tavg;
@@ -88,7 +81,6 @@ struct PhasorsAverageConfig{
 
 #define CALCPOWERSPECTRUMCONFIG 0x03
 struct CalcPowerSpectrumConfig{
-  int32_t version;
   enum class CalcType: int16_t {FFT=1,DFT=2};
   CalcType calcType;
   float dftMin;
@@ -102,7 +94,6 @@ struct CalcPowerSpectrumConfig{
 
 #define POWERSPECTRUMAVERAGECONFIG 0x04
 struct PowerSpectrumAverageConfig{
-  int32_t version;
   enum class AverageType: int16_t{Boxcar=1,LeakyBox=2};
   AverageType avgType;
   double tavg;
@@ -113,7 +104,6 @@ struct PowerSpectrumAverageConfig{
 
 #define POWERSPECTRUMSMOOTHCONFIG 0x05
 struct PowerSpectrumSmoothingConfig{
-  int32_t version;
   enum class SmoothingType: int16_t{None=0,Boxcar=1,Gaussian=2};
   SmoothingType smoothType;
   float width;
@@ -124,7 +114,6 @@ struct PowerSpectrumSmoothingConfig{
 
 #define ANALYZEPOWERSPECTRUMCONFIG 0x06
 struct AnalyzePowerSpectrumConfig{
-  int32_t version;
   float width;
   size_t size();
   size_t write(uint8_t *);
@@ -133,7 +122,6 @@ struct AnalyzePowerSpectrumConfig{
 
 #define DELAYFILTERCONFIG 0x07
 struct DelayFilterConfig{
-  int32_t version;  
   enum class FilterType: int16_t{None=0,Boxcar=1,LeakyBox=2,Median=3};
   FilterType filteringType;
   double tfilter;
@@ -188,7 +176,7 @@ struct StateMachinesConfig{
     double step;
     double factor;
   };
-  int32_t version=-1;
+  int32_t version;
   std::vector<BaselineConfig> bc;
   SearchConfig sc;
   int32_t stride;
@@ -198,8 +186,8 @@ struct StateMachinesConfig{
   size_t read1(uint8_t *);
   size_t size2();
   size_t read2(uint8_t *);
-  //private:
-  //uint32_t _size2; // only valid after call to read1()
+private:
+  uint32_t _size2; // only valid after call to read1()
 };
 
 #define BASELINE2DELAYLINELINEARCONFIG 0x0B

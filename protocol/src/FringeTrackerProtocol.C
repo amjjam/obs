@@ -2,33 +2,10 @@
 
 #include <cstring>
 #include <format>
-
-size_t FringeTrackerCommand::size(){
-  return sizeof(uint8_t)+sizeof(uint8_t);
-}
-
-size_t FringeTrackerCommand::write(uint8_t *pp){
-  uint8_t *p=pp;
-  uint8_t t=FRINGETRACKERCOMMAND;
-  std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&cmd,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  return p-pp;
-}
-
-size_t FringeTrackerCommand::read(uint8_t *pp){
-  uint8_t *p=pp;
-  uint8_t t;
-  std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  if(t!=FRINGETRACKERCOMMAND)
-    throw std::runtime_error
-      (std::format("Invalid sync byte for struct FringeTrackerCommand. "
-		   "Expected 0x{:02X}, got 0x{:02X}",FRINGETRACKERCOMMAND,t));
-  std::memcpy(&cmd,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  return p-pp;
-}
+#include <stdexcept>
 
 size_t PhasorsAverageConfig::size(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(uint8_t)+sizeof(float)
+  return sizeof(uint8_t)+sizeof(uint8_t)+sizeof(float)
     +sizeof(int32_t);
 }
 
@@ -36,7 +13,6 @@ size_t PhasorsAverageConfig::write(uint8_t *pp){
   uint8_t *p=pp;
   uint8_t t=PHASORSAVERAGECONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(uint32_t);
   std::memcpy(p,&avgType,sizeof(uint8_t)); p+=sizeof(uint8_t);
   std::memcpy(p,&tavg,sizeof(float)); p+=sizeof(float);
   std::memcpy(p,&stride,sizeof(int32_t)); p+=sizeof(uint32_t);
@@ -51,7 +27,6 @@ size_t PhasorsAverageConfig::read(uint8_t *pp){
     throw std::runtime_error
       (std::format("Invalid sync byte for struct PhasorsAverageConfig. "
 		   "Expected 0x{:02X}, got 0x{:02X}",PHASORSAVERAGECONFIG,t));
-  std::memcpy(&version,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
   std::memcpy(&avgType,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
   std::memcpy(&tavg,p,sizeof(float)); p+=sizeof(float);
   std::memcpy(&stride,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
@@ -59,14 +34,13 @@ size_t PhasorsAverageConfig::read(uint8_t *pp){
 }
 
 size_t CalcPowerSpectrumConfig::size(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(int16_t)+3*sizeof(float)+sizeof(int16_t);
+  return sizeof(uint8_t)+sizeof(int16_t)+3*sizeof(float)+sizeof(int16_t);
 }
 
 size_t CalcPowerSpectrumConfig::write(uint8_t *pp){
   uint8_t *p=pp;
   uint8_t t=CALCPOWERSPECTRUMCONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(p,&calcType,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(p,&dftMin,sizeof(float)); p+=sizeof(float);
   std::memcpy(p,&dftMax,sizeof(float)); p+=sizeof(float);
@@ -80,7 +54,6 @@ size_t CalcPowerSpectrumConfig::read(uint8_t *pp){
   std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
   if(t!=CALCPOWERSPECTRUMCONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct CalcPowerSpectrumConfig. Expected 0x{:02X}, got 0x{:02X}",CALCPOWERSPECTRUMCONFIG,t));
-  std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(&calcType,p,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(&dftMin,p,sizeof(float)); p+=sizeof(float);
   std::memcpy(&dftMax,p,sizeof(float)); p+=sizeof(float);
@@ -90,14 +63,13 @@ size_t CalcPowerSpectrumConfig::read(uint8_t *pp){
 }
 
 size_t PowerSpectrumAverageConfig::size(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(int16_t)+sizeof(double);
+  return sizeof(uint8_t)+sizeof(int16_t)+sizeof(double);
 }
 
 size_t PowerSpectrumAverageConfig::write(uint8_t *pp){
   uint8_t *p=pp;
   uint8_t t=POWERSPECTRUMAVERAGECONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(p,&avgType,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(p,&tavg,sizeof(double)); p+=sizeof(double);
   return p-pp;
@@ -108,21 +80,19 @@ size_t PowerSpectrumAverageConfig::read(uint8_t *pp){
   std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
   if(t!=POWERSPECTRUMAVERAGECONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct PowerSpectrumAverageConfig. Expected 0x{:02X}, got 0x{:02X}",POWERSPECTRUMAVERAGECONFIG,t));
-  std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(&avgType,p,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(&tavg,p,sizeof(double)); p+=sizeof(double);
   return p-pp;
 }
 
 size_t PowerSpectrumSmoothingConfig::size(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(int16_t)+sizeof(float);
+  return sizeof(uint8_t)+sizeof(int16_t)+sizeof(float);
 }
 
 size_t PowerSpectrumSmoothingConfig::write(uint8_t *pp){
   uint8_t *p=pp;
   uint8_t t=POWERSPECTRUMSMOOTHCONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(p,&smoothType,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(p,&width,sizeof(float)); p+=sizeof(float);
   return p-pp;
@@ -133,21 +103,19 @@ size_t PowerSpectrumSmoothingConfig::read(uint8_t *pp){
   std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
   if(t!=POWERSPECTRUMSMOOTHCONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct PowerSpectrumSmoothingConfig. Expected 0x{:02X}, got 0x{:02X}",POWERSPECTRUMSMOOTHCONFIG,t));
-  std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(&smoothType,p,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(&width,p,sizeof(float)); p+=sizeof(float);
   return p-pp;
 }
 
 size_t AnalyzePowerSpectrumConfig::size(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(float);
+  return sizeof(uint8_t)+sizeof(float);
 }
 
 size_t AnalyzePowerSpectrumConfig::write(uint8_t *pp){
   uint8_t *p=pp;
   uint8_t t=ANALYZEPOWERSPECTRUMCONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(p,&width,sizeof(float)); p+=sizeof(float);
   return p-pp;
 }
@@ -157,13 +125,12 @@ size_t AnalyzePowerSpectrumConfig::read(uint8_t *pp){
   std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
   if(t!=ANALYZEPOWERSPECTRUMCONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct AnalyzePowerSpectrumConfig. Expected 0x{:02X}, got 0x{:02X}",ANALYZEPOWERSPECTRUMCONFIG,t));
-  std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(&width,p,sizeof(float)); p+=sizeof(float);
   return p-pp;
 }
 
 size_t DelayFilterConfig::size(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(int16_t)+sizeof(double)
+  return sizeof(uint8_t)+sizeof(int16_t)+sizeof(double)
     +sizeof(int32_t);
 }
 
@@ -171,7 +138,6 @@ size_t DelayFilterConfig::write(uint8_t *pp){
   uint8_t *p=pp;
   uint8_t t=DELAYFILTERCONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(p,&filteringType,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(p,&tfilter,sizeof(double)); p+=sizeof(double); 
   std::memcpy(p,&stride,sizeof(int32_t)); p+=sizeof(int32_t);
@@ -183,7 +149,6 @@ size_t DelayFilterConfig::read(uint8_t *pp){
   std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
   if(t!=DELAYFILTERCONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct DelayFilterConfig. Expected 0x{:02X}, got 0x{:02X}",DELAYFILTERCONFIG,t));
-  std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
   std::memcpy(&filteringType,p,sizeof(int16_t)); p+=sizeof(int16_t);
   std::memcpy(&tfilter,p,sizeof(double)); p+=sizeof(double);
   std::memcpy(&stride,p,sizeof(int32_t)); p+=sizeof(int32_t);
@@ -297,9 +262,9 @@ size_t StateMachinesConfig::write(uint8_t *pp){
   uint8_t t=STATEMACHINESCONFIG;
   std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
   std::memcpy(p,&version,sizeof(int32_t)); p+=sizeof(int32_t);
-  //uint32_t s=size2();
-  //std::memcpy(p,&s,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  uint32_t s=bc.size();
+  uint32_t s=size2();
+  std::memcpy(p,&s,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  s=bc.size();
   std::memcpy(p,&s,sizeof(uint32_t)); p+=sizeof(uint32_t);
   for(size_t i=0;i<bc.size();i++){
     std::memcpy(p,&bc[i].SNRFound,sizeof(float)); p+=sizeof(float);
@@ -319,7 +284,7 @@ size_t StateMachinesConfig::write(uint8_t *pp){
 }
 
 size_t StateMachinesConfig::size1(){
-  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(int32_t);
+  return sizeof(uint8_t)+sizeof(int32_t)+sizeof(uint32_t);
 }
 
 size_t StateMachinesConfig::read1(uint8_t *pp){
@@ -328,23 +293,20 @@ size_t StateMachinesConfig::read1(uint8_t *pp){
   if(t!=STATEMACHINESCONFIG)
     throw std::runtime_error(std::format("Invalid sync byte for struct StateMachineConfig. Expected 0x{:02X}, got 0x{:02X}",STATEMACHINESCONFIG,t));
   std::memcpy(&version,p,sizeof(int32_t)); p+=sizeof(int32_t);
-  //std::memcpy(&_size2,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  uint32_t n;
-  std::memcpy(&n,p,sizeof(int32_t)); p+=sizeof(int32_t);
-  bc.resize(n);
+  std::memcpy(&_size2,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
   return p-pp;
 }
 
 size_t StateMachinesConfig::size2(){
-  return bc.size()*(2*sizeof(float)+2*sizeof(int32_t)+sizeof(uint8_t))
+  return sizeof(uint32_t)+bc.size()*(2*sizeof(float)+2*sizeof(int32_t)+sizeof(uint8_t))
     +sizeof(int32_t)+4*sizeof(double)+sizeof(int32_t);
 }
 
 size_t StateMachinesConfig::read2(uint8_t *pp){
   uint8_t *p=pp;
-  //uint32_t n;
-  //std::memcpy(&n,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  //bc.resize(n);
+  uint32_t n;
+  std::memcpy(&n,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  bc.resize(n);
   for(size_t i=0;i<bc.size();i++){
     std::memcpy(&bc[i].SNRFound,p,sizeof(float)); p+=sizeof(float);
     std::memcpy(&bc[i].SNRLost,p,sizeof(float)); p+=sizeof(float);
