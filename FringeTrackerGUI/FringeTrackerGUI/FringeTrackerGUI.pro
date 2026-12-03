@@ -20,6 +20,7 @@ CONFIG += c++20 debug
 
 SOURCES += ../../FringeTracker/src/StateMachine.C \
     ../../protocol/src/FringeTrackerProtocol.C \
+    ../../protocol/src/FringeTrackerFormat.C \
     BaselineConfigurator.C \
     FringeTrackerGUI.C \
     main.C
@@ -31,13 +32,9 @@ HEADERS += \
 FORMS += FringeTrackerGUI.ui \
     BaselineConfigurator.ui
 
-LIBS += $${LIB} -lamjCom -lamjQCom -lamjWidgets -lamjTime -L../build-FringeTrackerWidgets/widgets/ -lFringeTrackerWidgets
-
-FRINGETRACKER_WIDGETS_BUILD_DIR = $$clean_path($$PWD/../build-FringeTrackerWidgets)
-include(../FringeTrackerWidgets/LinkWidgets.pri)
-
-INCLUDEPATH += ../FringeTrackerWidgets/widgets
-INCLUDEPATH += ../../protocol/include
+LIBS += $${LIB} -lamjCom -lamjQCom -lamjWidgets -lamjTime \
+-lamjQLog -lamjLogCom -lamjLog
+include(../FringeTrackerWidgets/Panels.pri)
 INCLUDEPATH += $${INC}
         
 # Default rules for deployment.
