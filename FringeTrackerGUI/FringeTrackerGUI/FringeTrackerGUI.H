@@ -11,7 +11,10 @@
 #include <amjCom/amjComTCP.H>
 #include <amjCom/amjPacket.H>
 #include <amjQCom.H>
+#include <amjQLog.H>
 #include <amjWidgets.H>
+
+#include "../../protocol/include/FringeTrackerProtocol.H"
 
 // #include "../../FringeTracker/include/StateMachine.H"
 
@@ -48,6 +51,7 @@ private:
   // std::vector<std::string> names;
   amjQCom::ServerEntry *serverEntry;
   amjWidgets::TimeDisplay *timeDisplay;
+  amjQLog *messages;
   QLabel *frameRate;
   amjQCom::ClientStatus *clientStatus;
   amjCom::Client client;
@@ -67,6 +71,10 @@ private:
   void server_updated(QString);
   void client_request_update();
   void client_receive(amjCom::Client c, amjCom::Packet &p);
+  void new_BaselineNameConfig(const BaselineNameConfig &);
+
+  bool send(amjCom::Packet &);
+
   // void update_config(uint32_t, std::vector<std::string>);
 
   // void slider(int);

@@ -10,28 +10,49 @@
 #include <cstring>
 
 #include "../../FringeTracker/include/StateMachine.H"
-#include "../../protocol/include/FringeTrackerProtocol.H"
+#include "../../protocol/include/FringeTrackerFormat.H"
+namespace ftf= FringeTrackerFormat;
 
 FringeTrackerGUI::FringeTrackerGUI(QWidget *parent)
   : QMainWindow(parent), ui(new Ui::FringeTrackerGUI),
     serverEntry(new amjQCom::ServerEntry),
-    timeDisplay(new amjWidgets::TimeDisplay), frameRate(new QLabel),
+    timeDisplay(new amjWidgets::TimeDisplay),
+    messages(new amjQLog), frameRate(new QLabel),
     clientStatus(new amjQCom::ClientStatus) {
   ui->setupUi(this);
   ui->control->insertWidget(0, serverEntry);
   serverEntry->setDefault(":27014");
   connect(serverEntry, &amjQCom::ServerEntry::serverEntered, this,
           &FringeTrackerGUI::server_updated);
-  ui->statusbar->addWidget(timeDisplay);
+
+  // Build two-line statusbar
+  QWidget *container= new QWidget;
+  QVBoxLayout *rows= new QVBoxLayout(container);
+  rows->setContentsMargins(0, 0, 0, 0);
+  rows->setSpacing(2);
+  rows->addWidget(messages);
+  messages->setLocalLogger(amjLog::defaultLogger());
+  QHBoxLayout *bot= new QHBoxLayout;
+  bot->addWidget(timeDisplay);
   timeDisplay->setShowDate(false);
-  ui->statusbar->addPermanentWidget(new QLabel("Frames/s: "));
-  ui->statusbar->addPermanentWidget(frameRate);
-  ui->statusbar->addPermanentWidget(clientStatus);
+  bot->addStretch();
+  bot->addWidget(frameRate);
+  bot->addWidget(new QLabel("/s"));
+  bot->addWidget(clientStatus);
+  rows->addLayout(bot);
+  ui->statusbar->addPermanentWidget(container, 1);
+
+  // ui->statusbar->addWidget(timeDisplay);
+  // timeDisplay->setShowDate(false);
+  // ui->statusbar->addWidget(messages, 1);
+  // ui->statusbar->addPermanentWidget(new QLabel("Frames/s: "));
+  // ui->statusbar->addPermanentWidget(frameRate);
+  // ui->statusbar->addPermanentWidget(clientStatus);
+  connect(this, &FringeTrackerGUI::signal_setFrameRate, frameRate,
+	  &QLabel::setText);
 
   // connect(this, &FringeTrackerGUI::signal_update_config, this,
   //         &FringeTrackerGUI::update_config);
-  // connect(this, &FringeTrackerGUI::signal_setFrameRate, frameRate,
-  //         &QLabel::setText);
 
   // Connect panels to configEdited()
   connect(ui->phasorsAveragePanel, &PhasorsAveragePanel::configEdited, this,
@@ -97,40 +118,49 @@ void FringeTrackerGUI::configEdited() {
     *p.write(1)= '1';
     FringeTrackerCommand c= ui->fringeTrackerCommandPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("FringeTrckerCommand: " + ftf::format(c, 1));
   } else if(s == ui->phasorsAveragePanel) {
     *p.write(1)= '2';
     PhasorsAverageConfig c= ui->phasorsAveragePanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("PhasorsAverageConfig: " + ftf::format(c, 1));
   } else if(s == ui->calcPowerSpectrumPanel) {
     *p.write(1)= '3';
     CalcPowerSpectrumConfig c= ui->calcPowerSpectrumPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("CalcPowerSpectrumConfig: " + ftf::format(c, 1));
   } else if(s == ui->powerSpectrumAveragePanel) {
     *p.write(1)= '4';
     PowerSpectrumAverageConfig c= ui->powerSpectrumAveragePanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("PowerSpectrumAverageConfig: " + ftf::format(c, 1));
   } else if(s == ui->powerSpectrumSmoothPanel) {
     *p.write(1)= '5';
     PowerSpectrumSmoothingConfig c= ui->powerSpectrumSmoothPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("PowerSpectrumSmoothingConfig: " + ftf::format(c, 1));
   } else if(s == ui->analyzePowerSpectrumPanel) {
     *p.write(1)= '6';
     AnalyzePowerSpectrumConfig c= ui->analyzePowerSpectrumPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("AnalyzePowerSpectrumConfig: " + ftf::format(c, 1));
   } else if(s == ui->delayFilterPanel) {
     *p.write(1)= '7';
     DelayFilterConfig c= ui->delayFilterPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("DelayFilterConfig: " + ftf::format(c, 1));
   } else if(s == ui->stateMachinesPanel) {
     std::cout << "ui->stateMachinesPanel" << std::endl;
     *p.write(1)= '8';
     StateMachinesConfig c= ui->stateMachinesPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("StateMachinesConfig: " + ftf::format(c, 1));
     std::cout << "StateMachineConfig.size()=" << c.size() << std::endl;
   } else if(s == ui->outputPanel) {
     *p.write(1)= '9';
     OutputConfig c= ui->outputPanel->config();
     c.write(p.write(c.size()));
+    amjLog::debug("OutputConfig " + ftf::format(c, 1));
   }
   *p.write(1)= '\0';
   std::lock_guard<std::mutex> lock(mutex_client);
@@ -151,20 +181,17 @@ void FringeTrackerGUI::server_updated(QString server) {
 }
 
 void FringeTrackerGUI::client_request_update() {
-  std::cout << "sending..." << std::endl;
   amjCom::Packet p;
   write(p, 'G');
+  int32_t version;
   {
     // std::lock_guard<std::mutex> lock(mutex_version);
     write(p, ui->stateMachinesPanel->config().version);
   }
   write(p, '\0');
-  std::lock_guard<std::mutex> lock(mutex_client);
-  if(!client)
-    return;
-  client->send(p);
-  std::cout << "sent version=" << ui->stateMachinesPanel->config().version
-            << std::endl;
+  if(!send(p))
+    amjLog::debug(
+      "Could not send 1 s update request because there is no client present");
 }
 
 void FringeTrackerGUI::client_receive(amjCom::Client, amjCom::Packet &p) {
@@ -174,9 +201,12 @@ void FringeTrackerGUI::client_receive(amjCom::Client, amjCom::Packet &p) {
       BaselineNameConfig b;
       b.read1(p.read(b.size1()));
       b.read2(p.read(b.size2()));
-      QMetaObject::invokeMethod(
-        this, [this, b= std::move(b)] { ui->stateMachinesPanel->config(b); },
-        Qt::QueuedConnection);
+      QMetaObject::invokeMethod(this,
+                                &FringeTrackerGUI::new_BaselineNameConfig,
+                                Qt::QueuedConnection, b);
+      // QMetaObject::invokeMethod(
+      //  this, [this, b= std::move(b)] { ui->stateMachinesPanel->config(b); },
+      //  Qt::QueuedConnection);
     } else if(c == 'U') {
       amjTime T;
       T.read(p.read(T.size()));
@@ -189,6 +219,29 @@ void FringeTrackerGUI::client_receive(amjCom::Client, amjCom::Packet &p) {
     }
     c= p.read(1)[0];
   }
+}
+
+void FringeTrackerGUI::new_BaselineNameConfig(const BaselineNameConfig &b) {
+  ui->stateMachinesPanel->config(b);
+  amjLog::debug("New BaselineNameConfig: " + ftf::format(b, 1));
+  StateMachinesConfig c= ui->stateMachinesPanel->config();
+  amjCom::Packet p;
+  write(p, 'G');
+  write(p, c.version);
+  c.write(p.write(c.size()));
+  if(send(p))
+    amjLog::debug("Sent new StateMachinesConfig: " + ftf::format(c, 1));
+  else
+    amjLog::warn("Could not send updated StateMachinesConfig because there is "
+                 "no client present");
+}
+
+bool FringeTrackerGUI::send(amjCom::Packet &p) {
+  std::lock_guard<std::mutex> lock(mutex_client);
+  if(!client)
+    return false;
+  client->send(p);
+  return true;
 }
 
 // void FringeTrackerGUI::update_config(
