@@ -42,13 +42,32 @@ DataStreamerGUI::DataStreamerGUI(QWidget *parent)
   serverEntry->setDefault(":27015");
   connect(serverEntry, &amjQCom::ServerEntry::serverEntered, this,
           &DataStreamerGUI::server_updated);
-  ui->statusBar->addWidget(timeDisplay);
+
+  // Build the 2-line status bar
+  QWidget *container= new QWidget;
+  QVBoxLayout *rows= new QVBoxLayout(container);
+  rows->setContentsMargins(0, 0, 0, 0);
+  rows->setSpacing(2);
+  QHBoxLayout *top= new QHBoxLayout;
+  top->addWidget(timeDisplay);
   timeDisplay->setShowDate(false);
-  ui->statusBar->addWidget(messages, 1);
+  top->addStretch();
+  top->addWidget(frameRate);
+  top->addWidget(new QLabel("/s"));
+  top->addWidget(clientStatus);
+  rows->addWidget(messages);
+  rows->addLayout(top);
   messages->setLocalLogger(amjLog::defaultLogger());
-  ui->statusBar->addPermanentWidget(frameRate);
-  ui->statusBar->addPermanentWidget(new QLabel("/s"));
-  ui->statusBar->addPermanentWidget(clientStatus);
+  ui->statusBar->addPermanentWidget(container, 1);
+
+  // ui->statusBar->addWidget(timeDisplay);
+  // timeDisplay->setShowDate(false);
+  // ui->statusBar->addWidget(messages, 1);
+  // messages->setLocalLogger(amjLog::defaultLogger());
+  // ui->statusBar->addPermanentWidget(frameRate);
+  // ui->statusBar->addPermanentWidget(new QLabel("/s"));
+  // ui->statusBar->addPermanentWidget(clientStatus);
+
   connect(this, &DataStreamerGUI::signal_setFrameRate, frameRate,
           &QLabel::setText);
   connect(messages,&amjQLog::communicationError,this,
