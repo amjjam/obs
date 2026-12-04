@@ -7,8 +7,8 @@ int main(int argc, char *argv[])
   QApplication a(argc, argv);
 
   amjLog::Config config;
-  config.source= "DataStreamerGUI";
-  config.application= "DataStreamerGUI";
+  config.source= "FringeTrackerGUI";
+  config.application= "FringeTrackerGUI";
   config.fileEnabled= true;// Optional file output
   config.level= amjLog::Level::Debug;
   amjLog::configure(config);

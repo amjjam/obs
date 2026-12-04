@@ -22,6 +22,9 @@ FringeTrackerGUI::FringeTrackerGUI(QWidget *parent)
   ui->setupUi(this);
   ui->control->insertWidget(0, serverEntry);
   serverEntry->setDefault(":27014");
+
+  callbackTarget->receiver= this;
+
   connect(serverEntry, &amjQCom::ServerEntry::serverEntered, this,
           &FringeTrackerGUI::server_updated);
 
@@ -169,32 +172,86 @@ void FringeTrackerGUI::configEdited() {
   client->send(p);
 }
 
+// void FringeTrackerGUI::server_updated(QString server) {
+//   std::lock_guard<std::mutex> lock(mutex_client);
+//   messages->setCommunicator({},0);
+//   client.reset();
+//   client= amjCom::TCP::create_client(
+//     server.toStdString(),
+//     [this](amjCom::Client c, amjCom::Packet &p) { client_receive(c, p); },
+//     [this](amjCom::Client, amjCom::Status s) { clientStatus->pushStatus(s);
+//     });
+//   client->start();
+// }
+
 void FringeTrackerGUI::server_updated(QString server) {
-  std::cout << "server_updated" << std::endl;
-  std::lock_guard<std::mutex> lock(mutex_client);
-  client.reset();
-  client= amjCom::TCP::create_client(
+  messages->setCommunicator({}, 0);
+
+  auto target= callbackTarget;
+  auto next= amjCom::TCP::create_client(
     server.toStdString(),
-    [this](amjCom::Client c, amjCom::Packet &p) { client_receive(c, p); },
-    [this](amjCom::Client, amjCom::Status s) { clientStatus->pushStatus(s); });
-  client->start();
+    [target](amjCom::Client c, amjCom::Packet &p) {
+      std::lock_guard<std::mutex> lock(target->mutex);
+      auto *gui= target->receiver;
+      if(!gui)
+        return;
+
+      QMetaObject::invokeMethod(
+        gui, [gui, c, p]() mutable { gui->client_receive(c, p); },
+        Qt::QueuedConnection);
+    },
+    [target](amjCom::Client c, amjCom::Status s) {
+      std::lock_guard<std::mutex> lock(target->mutex);
+      auto *gui= target->receiver;
+      if(!gui)
+        return;
+
+      QMetaObject::invokeMethod(
+        gui, [gui, c, s] { gui->client_status(c, s); }, Qt::QueuedConnection);
+    });
+
+  amjCom::Client previous;
+  {
+    std::lock_guard<std::mutex> lock(mutex_client);
+    previous= std::move(client);
+    client= next;
+  }
+  previous.reset();
+
+  messages->setCommunicator(next, 1000);
+  next->start();
+}
+
+void FringeTrackerGUI::client_status(amjCom::Client c, amjCom::Status s) {
+  if(c != client)
+    return;// Ignore a callback from a replaced client
+  clientStatus->pushStatus(s);
+  messages->pushStatus(s);
 }
 
 void FringeTrackerGUI::client_request_update() {
   amjCom::Packet p;
   write(p, 'G');
-  int32_t version;
+  int32_t version= ui->stateMachinesPanel->config().version;
   {
     // std::lock_guard<std::mutex> lock(mutex_version);
-    write(p, ui->stateMachinesPanel->config().version);
+    write(p, version);
   }
   write(p, '\0');
   if(!send(p))
     amjLog::debug(
       "Could not send 1 s update request because there is no client present");
+  else
+    amjLog::debug("Sent update request with version number "
+                  + std::to_string(version));
 }
 
-void FringeTrackerGUI::client_receive(amjCom::Client, amjCom::Packet &p) {
+void FringeTrackerGUI::client_receive(amjCom::Client _c, amjCom::Packet &p) {
+  // Called on the GUI thread by the queued network callback above
+  if(_c != client)
+    return;// Ignore messages from a replaced client
+  if(messages->receive(p))
+    return;// L replies go to the logging widget
   char c= p.read(1)[0];
   while(c != '\0') {
     if(c == 'B') {
