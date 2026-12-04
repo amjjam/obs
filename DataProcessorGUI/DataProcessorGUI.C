@@ -1,6 +1,8 @@
 #include "DataProcessorGUI.H"
 #include "ui_DataProcessorGUI.h"
 
+#include <iostream>
+
 #include <QFileDialog>
 
 #include <amjQCom.H>
