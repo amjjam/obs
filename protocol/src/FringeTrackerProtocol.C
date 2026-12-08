@@ -4,6 +4,30 @@
 #include <format>
 #include <stdexcept>
 
+size_t FringeTrackerCommand::size(){
+  return sizeof(uint8_t)+sizeof(uint8_t);
+}
+
+size_t FringeTrackerCommand::write(uint8_t*pp){
+  uint8_t *p=pp;
+  uint8_t t=FRINGETRACKERCOMMAND;
+  std::memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  std::memcpy(p,&cmd,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  return p-pp;
+}
+
+size_t FringeTrackerCommand::read(uint8_t *pp){
+  uint8_t *p=pp;
+  uint8_t t;
+  std::memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  if(t!=FRINGETRACKERCOMMAND)
+    throw std::runtime_error
+      (std::format("Invalid sync byte for struct FringeTrackerCommand. "
+		   "Expected 0x{:02X}, got 0x{:02X}",FRINGETRACKERCOMMAND,t));
+  std::memcpy(&cmd,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  return p-pp;
+}
+
 size_t PhasorsAverageConfig::size(){
   return sizeof(uint8_t)+sizeof(uint8_t)+sizeof(float)
     +sizeof(int32_t);

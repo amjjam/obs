@@ -65,6 +65,9 @@
 struct FringeTrackerCommand{
   enum class CommandType: uint8_t {Start=1,Stop=2};
   uint8_t cmd;
+  size_t size();
+  size_t write(uint8_t *);
+  size_t read(uint8_t *);
 };
 
 #define PHASORSAVERAGECONFIG 0x02
