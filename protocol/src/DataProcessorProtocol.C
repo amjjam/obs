@@ -28,6 +28,58 @@ size_t PhasorsCommand::read(uint8_t *pp){
   return p-pp;
 }
 
+size_t DataProcessBaselineConfig::size(){
+  return size1()+size2();
+}
+
+size_t DataProcessorBaselineConfig::size1(){
+  return sizeof(uint8_t)+sizeof(double)+3*sizeof(uint32_t)+sizeof(uint32_t);
+}
+
+size_t DataProcessorBaselineConfig::size2(){
+  return name.size();
+}
+
+size_t DataProcessorBaselineConfig::write(uint8_t *pp){
+  uint8_t *p=pp;
+  uint8_t t=DATAPROCESSORBASELINECONFIG;
+  memcpy(p,&t,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  memcpy(p,&fringePeriod,sizeof(double)); p+=sizeof(double);
+  memcpy(p,&firstChannel,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  memcpy(p,&channelCount,sizeof(uint32_t));p+=sizeof(uint32_t);
+  memcpy(p,&channelSum,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  uint32_t n=name.size();
+  memcpy(p,&n,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  memcpy(p,&name[0],sizeof(uint8_t)*name.size());p+=sizeof(uint8_t)*name.size();
+  
+  return p-pp;
+}
+
+size_t DataProcessorBaseline::read1(uint8_t *pp){
+  uint8_t *p=pp;
+  uint8_t t;
+  memcpy(&t,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
+  if(t!=DATAPROCESSORBASELINECONFIG)
+    throw std::runtime_error
+      (std::format("Invalid sync byte for struct DataProcessorBaselineConfig. "
+		   "Expected 0x{:02X}, got 0x{:02X}",
+		   DATAPROCESSORBASELINECONFIG,t));
+  memcpy(&fringePeriod,p,sizeof(double)); p+=sizeof(double);
+  memcpy(&firstChannel,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  memcpy(&channelCount,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  memcpy(&channelSum,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  uint32_t n;
+  memcpy(&n,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  name.resize(n);
+  return p-pp;
+}
+
+size_t DataProcessorBaseline::read2(uint8_t *pp){
+  uint8_t *p=pp;
+  memcpy(&name[0],p,sizeof(uint8_t)*name.size());p+=sizeof(uint8_t)*name.size();
+  return p-pp;
+}
+
 size_t BiasCommand::size(){
   return sizeof(uint8_t)+sizeof(uint8_t)+sizeof(uint32_t);
 }
@@ -155,9 +207,51 @@ size_t FileCommand::read2(uint8_t *pp){
   return p-pp;
 }
 
+size_t FileStatus::size() const{
+  return sizeof(uint8_t)+sizeof(status)+sizeof(nFrames);
+}
+
+size_t FileStatus::write(uint8_t *pp) const{
+  uint8_t *p=pp;
+  const uint8_t t=FILESTATUS;
+  memcpy(p,&t,sizeof(t)); p+=sizeof(t);
+  memcpy(p,&status,sizeof(status)); p+=sizeof(status);
+  memcpy(p,&nFrames,sizeof(nFrames)); p+=sizeof(nFrames);
+  return p-pp;
+}
+
+size_t FileStatus::read(uint8_t *pp){
+  uint8_t *p=pp;
+  const uint8_t t=*p++;
+  if(t!=FILESTATUS)
+    throw std::runtime_error
+      (std::format("Invalid sync byte for struct FileStatus. "
+                   "Expected 0x{:02X}, got 0x{:02X}",FILESTATUS,t));
+  memcpy(&status,p,sizeof(status)); p+=sizeof(status);
+  memcpy(&nFrames,p,sizeof(nFrames)); p+=sizeof(nFrames);
+  return p-pp;
+}
+
+size_t FileStatusRequest::size() const{
+  return sizeof(uint8_t);
+}
+
+size_t FileStatusRequest::write(uint8_t *p) const{
+  *p=FILESTATUSREQUEST;
+  return size();
+}
+
+size_t FileStatusRequest::read(uint8_t *p){
+  if(*p!=FILESTATUSREQUEST)
+    throw std::runtime_error
+      (std::format("Invalid sync byte for struct FileStatusRequest. "
+                   "Expected 0x{:02X}, got 0x{:02X}",FILESTATUSREQUEST,*p));
+  return size();
+}
+
+
 size_t DataProcessorStatus::size(){
-  return sizeof(uint8_t)+t.size()+sizeof(uint8_t)+sizeof(uint8_t)
-    +sizeof(uint32_t)+biastime.size()+sizeof(float)+sizeof(uint32_t);
+  return sizeof(uint8_t)+t.size()+sizeof(uint8_t)+sizeof(float)+sizeof(float);
 }
 
 size_t DataProcessorStatus::write(uint8_t *pp){
@@ -166,10 +260,8 @@ size_t DataProcessorStatus::write(uint8_t *pp){
   memcpy(p,&tt,sizeof(uint8_t)); p+=sizeof(uint8_t);
   t.write(p); p+=t.size();
   memcpy(p,&state,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  memcpy(p,&hasbias,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  memcpy(p,&nbias,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  biastime.write(p); p+=biastime.size();
-  memcpy(p,&fileframes,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  memcpy(p,&fpsr,sizeof(float)); p+=sizeof(float);
+  memcpy(p,&fpst,sizeof(float)); p+=sizeof(float);
   return p-pp;
 }
 
@@ -183,10 +275,7 @@ size_t DataProcessorStatus::read(uint8_t *pp){
 		   "Expected 0x{:02X}, got 0x{:02X}",DATAPROCESSORSTATUS,tt));
   t.read(p); p+=t.size();
   memcpy(&state,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  memcpy(&hasbias,p,sizeof(uint8_t)); p+=sizeof(uint8_t);
-  memcpy(&nbias,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
-  biastime.read(p); p+=biastime.size();
-  memcpy(&fps,p,sizeof(float)); p+=sizeof(float);
-  memcpy(&fileframes,p,sizeof(uint32_t)); p+=sizeof(uint32_t);
+  memcpy(&fpsr,p,sizeof(float)); p+=sizeof(float);
+  memcpy(&fpst,p,sizeof(float)); p+=sizeof(float);
   return p-pp;
 }
