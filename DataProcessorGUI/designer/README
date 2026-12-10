@@ -1,0 +1,5 @@
+qmake6
+make
+make install
+
+puts the designer plugin in obs/lib/designer
