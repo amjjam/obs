@@ -12,7 +12,7 @@ isEmpty(LIB){
 }
 
 
-CONFIG += c++17
+CONFIG += c++20
 
 # You can make your code fail to compile if it uses deprecated APIs.
 # In order to do so, uncomment the following line.
@@ -20,13 +20,21 @@ CONFIG += c++17
 
 SOURCES += main.C \
     DataProcessorGUI.C \
-    ../../DataProcessor/src/DataProcessorStatus.C
+    ../protocol/src/DataProcessorProtocol.C \
+    ../protocol/src/DataProcessorFormat.C
+
+include($$PWD/widgets/DataProcessorBaselinesPanel.pri)
+include($$PWD/widgets/BiasRecordingPanel.pri)
+include(../widgets/ObsStatusBar/ObsStatusBar.pri)
+include(../widgets/ObsMainWindow/ObsMainWindow.pri)
+include($$PWD/widgets/PhasorsCommandPanel.pri)
+include($$PWD/widgets/FileRecordingPanel.pri)
 
 HEADERS += DataProcessorGUI.H
 
 FORMS += DataProcessorGUI.ui
 
-LIBS += $${LIB} -lamjCom -lamjTime -lamjQCom
+LIBS += $${LIB} -lamjCom -lamjTime -lamjQCom -lamjWidgets
 
 INCLUDEPATH += $${INC}
 
