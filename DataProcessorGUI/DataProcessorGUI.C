@@ -1,141 +1,219 @@
+#include "../protocol/include/DataProcessorFormat.H"
+namespace dpf= DataProcessorFormat;
+#include "../protocol/include/DataProcessorProtocol.H"
 #include "DataProcessorGUI.H"
-#include "ui_DataProcessorGUI.h"
 
-#include <iostream>
-
+#include <QByteArray>
 #include <QFileDialog>
-
-#include <amjQCom.H>
-
-#include <amjCom/amjComTCP.H>
+#include <cstdint>
 
 DataProcessorGUI::DataProcessorGUI(QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::DataProcessorGUI) {
-  ui->setupUi(this);
-  clientStatus= new amjQCom::ClientStatus(this);
-  ui->statusBar->addPermanentWidget(clientStatus);
-  connect(ui->lineEdit_server, &QLineEdit::editingFinished, this,
-          &DataProcessorGUI::server_updated);
-  connect(ui->pushButton_stop, &QPushButton::clicked, this,
-          &DataProcessorGUI::button_clicked);
-  connect(ui->pushButton_phasors, &QPushButton::clicked, this,
-          &DataProcessorGUI::button_clicked);
-  connect(ui->pushButton_bias, &QPushButton::clicked, this,
-          &DataProcessorGUI::button_clicked);
-  connect(ui->pushButton_FileStartStop, &QPushButton::clicked, this,
-          &DataProcessorGUI::button_clicked);
-  connect(ui->toolButton_File, &QToolButton::clicked, this, [this]() {
-    ui->lineEdit_FileOutput->setText(QFileDialog::getSaveFileName());
-  });
-  update_timer.callOnTimeout(this, &DataProcessorGUI::update_timer_timeout);
-  update_timer.start(1000);
-  // server_updated();// Connect with address already in field
+  : ObsWindow(QStringLiteral(":27013"), parent), version(1) {
+
+  // Connect PhasorsCommandPanel to send function
+  connect(ui->phasorsCommandPanel, &PhasorsCommandPanel::command, this,
+          &DataProcessorGUI::send_phasorscommand);
+
+  // Connect DataProcessorBaselinePanel to send function
+  connect(ui->dataProcessorBaselinesPanel,
+          &DataProcessorBaselinesPanel::configEdited, this,
+          &DataProcessorGUI::send_dataprocessorbaselineconfig);
+
+  // Connect BiasRecordingPanel signals to functions
+  connect(ui->biasRecordingPanel, &BiasRecordingPanel::command, this,
+          &DataProcessorGUI::send_biascommand);
+  connect(ui->biasRecordingPanel, &BiasRecordingPanel::request, this,
+          &DataProcessorGUI::send_biasstatusrequest);
+
+  // Connect file recording panel
+  connect(ui->fileRecordingPanel, &FileRecordingPanel::command, this,
+          &DataProcessorGUI::send_filecommand);
+  connect(ui->fileRecordingPanel, &FileRecordingPanel::request, this,
+          &DataProcessorGUI::send_filestatusrequest);
+
+  // Configure the status bar to show run status label and receive rate
+  auto *contents= new QWidget;
+  auto *row= new QHBoxLayout(contents);
+  row->setContentsMargins(0, 0, 0, 0);
+  row->setSpacing(4);
+  processorState= new QLabel(QStringLiteral("—"), contents);
+  const auto fm= processorState->fontMetrics();
+  processorState->setMinimumWidth(qMax(fm.horizontalAdvance(tr("Stopped")),
+                                       fm.horizontalAdvance(tr("Phasors"))));
+  receiveRate= new RateLabel(contents);
+  receiveRate->setTitle(tr("Rcv:"));
+  receiveRate->setDecimals(0);
+  row->addWidget(processorState);
+  row->addStretch();
+  row->addWidget(receiveRate);
+  static_cast<ObsStatusBar *>(statusBar())->rate()->setTitle(tr("Tr:"));
+  static_cast<ObsStatusBar *>(statusBar())->setContents(contents);
 }
 
-DataProcessorGUI::~DataProcessorGUI() { delete ui; }
-
-void DataProcessorGUI::server_updated() {
-  //std::cout << "client.use_count()=" << client.use_count() << std::endl;
-  client.reset();
-  client= amjCom::TCP::create_client(
-    ui->lineEdit_server->text().toStdString(),
-    [this](amjCom::Client c, amjCom::Packet &p) { client_receive(c, p); },
-    [this](amjCom::Client c, amjCom::Status s) {
-      //std::cout << "s: " << s.state() << " e: " << s.error() << std::endl;
-      clientStatus->pushStatus(s);
-      /*client_status(c, s);*/
-    });
-  client->start();
+DataProcessorGUI::~DataProcessorGUI() {
+  closeClient();
 }
 
-#include <stdint.h>
-void DataProcessorGUI::button_clicked() {
-  if(!client)
-    return;
-  char c= ' ';
-  if(sender() == ui->pushButton_stop)
-    c= 'S';
-  else if(sender() == ui->pushButton_phasors)
-    c= 'P';
-  else if(sender() == ui->pushButton_bias)
-    c= 'B';
-  else if(sender() == ui->pushButton_FileStartStop)
-    c= 'F';
-
+void DataProcessorGUI::send_phasorscommand(PhasorsCommand c) {
   amjCom::Packet p;
-  p.write(1)[0]= c;
-  if(sender() == ui->pushButton_bias) {
-    uint32_t nBias= ui->lineEdit_nframes->text().toUInt();
-    memcpy(p.write(sizeof(uint32_t)), &nBias, sizeof(uint32_t));
-  } else if(sender() == ui->pushButton_FileStartStop) {
-    if(ui->pushButton_FileStartStop->text() == "Start") {
-      std::cout << "Start" << std::endl;
-      p.write(1)[0]= 'O';
-      if(ui->radioButton_FileCounts->isChecked())
-        p.write(1)[0]= 'C';
-      else
-        p.write(1)[0]= 'F';
-      uint32_t l= ui->lineEdit_FileOutput->text().length();
-      memcpy(p.write(sizeof(uint32_t)), &l, sizeof(uint32_t));
-      memcpy(p.write(l), ui->lineEdit_FileOutput->text().toStdString().c_str(),
-             l);
-      ui->pushButton_FileStartStop->setText("Stop");
-    } else {
-      std::cout << "Stop" << std::endl;
-      p.write(1)[0]= 'C';
-      ui->pushButton_FileStartStop->setText("Start");
+  write(p, (uint8_t)PHASORSCOMMAND);
+  c.write(p.write(c.size()));
+  SendResult r;
+  switch(r= send(p)) {
+  case SendResult::Queued: {
+    amjLog::info(std::format("Sent PhasorsCommand: {}", dpf::format(c, 1)));
+    break;
+  }
+  default:
+    amjLog::warn(std::format("Failed sending ({}) PhasorsCommand: {}",
+                             SendResult2string(r), dpf::format(c, 1)));
+  }
+}
+
+void DataProcessorGUI::send_dataprocessorbaselineconfig() {
+  std::vector<DataProcessorBaselineConfig> c
+    = ui->dataProcessorBaselinesPanel->config();
+  amjCom::Packet p;
+  write(p, (uint8_t)DATAPROCESSORBASELINECONFIG);
+  write(p, version);
+  version++;
+  size_t n= c.size();
+  write(p, static_cast<uint32_t>(n));
+  for(size_t i= 0; i < n; i++)
+    c[i].write(p.write(c[i].size()));
+  SendResult r;
+  switch(r= send(p)) {
+  case SendResult::Queued:
+    amjLog::info(
+      std::format("Sent DataProcessorBaselineConfig: version={}, {}", version,
+                  dpf::format(c, 1)));
+    break;
+  default:
+    amjLog::warn(
+      std::format("Failed sending ({}) DataProcessorBaselinesCommand: "
+                  "version={}, {}",
+                  SendResult2string(r), version, dpf::format(c, 1)));
+  }
+}
+
+void DataProcessorGUI::send_biascommand(BiasCommand c) {
+  amjCom::Packet p;
+  write(p, (uint8_t)BIASCOMMAND);
+  c.write(p.write(c.size()));
+  SendResult r;
+  switch(r= send(p)) {
+  case SendResult::Queued:
+    amjLog::info(std::format("Sent BiasCommand: {}", dpf::format(c, 1)));
+    break;
+  default:
+    amjLog::warn(std::format("Failed sending ({}) BiasCommand: {}",
+                             SendResult2string(r), dpf::format(c, 1)));
+  }
+}
+
+void DataProcessorGUI::send_biasstatusrequest() {
+  amjCom::Packet p;
+  write(p, (uint8_t)BIASSTATUSREQUEST);
+  BiasStatusRequest c;
+  c.write(p.write(c.size()));
+  SendResult r;
+  switch(r= send(p)) {
+  case SendResult::Queued:
+    amjLog::debug(
+      std::format("Sent BiasStatusRequest: {}", dpf::format(c, 1)));
+    break;
+  default:
+    amjLog::debug(std::format("Failed to send ({}) BiasStatusRequest : {}",
+                              SendResult2string(r), dpf::format(c, 1)));
+  }
+}
+
+void DataProcessorGUI::send_filecommand(FileCommand c) {
+  amjCom::Packet p;
+  write(p, (uint8_t)FILECOMMAND);
+  c.write(p.write(c.size()));
+  SendResult r;
+  switch(r= send(p)) {
+  case SendResult::Queued:
+    amjLog::info(std::format("Sent FileCommnad: {}", dpf::format(c, 1)));
+    break;
+  default:
+    amjLog::warn(std::format("Failed to send ({}) FileCommand : {}",
+                             SendResult2string(r), dpf::format(c, 1)));
+  }
+}
+
+void DataProcessorGUI::send_filestatusrequest() {
+  amjCom::Packet p;
+  write(p, (uint8_t)FILESTATUSREQUEST);
+  FileStatusRequest c;
+  c.write(p.write(c.size()));
+  SendResult r;
+  switch(r= send(p)) {
+  case SendResult::Queued:
+    amjLog::debug(
+      std::format("Send FileStatusREquest: {}", dpf::format(c, 1)));
+    break;
+  default:
+    amjLog::debug(std::format("Failed to send ({}) FileStatusRequest: {}",
+                              SendResult2string(r), dpf::format(c, 1)));
+  }
+}
+
+void DataProcessorGUI::writeUpdateRequest(amjCom::Packet &p) {
+  write(p, 'U');
+  write(p, version);
+}
+
+bool DataProcessorGUI::client_receive(amjCom::Packet &p) {
+  if(ObsMainWindow::client_receive(p))
+    return true;
+
+  uint8_t c;
+  read(p, c);
+  switch(c) {
+  case BIASSTATUS: {
+    BiasStatus b;
+    b.read(p.read(b.size()));
+    ui->biasRecordingPanel->status(b);
+    break;
+  }
+  case FILESTATUS: {
+    // fill in later
+    break;
+  }
+  case DATAPROCESSORSTATUS: {
+    DataProcessorStatus s;
+    s.read(p.read(s.size()));
+    static_cast<ObsStatusBar *>(statusBar())->timeDisplay()->setTime(s.t);
+    static_cast<ObsStatusBar *>(statusBar())->rate()->setRate(s.fpst);
+    receiveRate->setRate(s.fpsr);
+    const char *text= "Invalid";
+    switch(s.state) {
+    case DataProcessorStatus::StateType::Stop:
+      text= "Stopped";
+      break;
+    case DataProcessorStatus::StateType::Phasors:
+      text= "Phasors";
+      break;
+    case DataProcessorStatus::StateType::Bias:
+      text= "Bias";
+      break;
     }
+    processorState->setText(text);
+    if(s.version != version) {
+      amjLog::warn(std::format("Version mismatch: On DataProcessorGUI: {}, "
+                               "on DataProcessor: {}. Sending update.",
+                               version, s.version));
+      send_dataprocessorbaselineconfig();
+    }
+    break;
   }
-  client->send(p);
-}
-
-void DataProcessorGUI::update_timer_timeout() {
-  std::cout << "update_timer_timeout" << std::endl;
-  if(!client)
-    return;
-
-  amjCom::Status s= client->status();
-  ui->label_connection_state->setText(
-    QString::fromStdString(s.statedescription()));
-  // Send U to DataProcessor
-  std::cout << "Send U to DataProcessor" << std::endl;
-  amjCom::Packet p;
-  p.write(1)[0]= 'U';
-  client->send(p);
-}
-
-void DataProcessorGUI::client_receive(amjCom::Client, amjCom::Packet &p) {
-  std::cout << "client_receive" << std::endl;
-  DataProcessorStatus status;
-  status.read(p.read(status.size()));
-  if(status.state == 'S')
-    ui->label_processor_state->setText(QString::fromUtf8("Stopped"));
-  else if(status.state == 'P')
-    ui->label_processor_state->setText(QString::fromUtf8("Phasors"));
-  else if(status.state == 'B')
-    ui->label_processor_state->setText(QString::fromUtf8("Bias"));
-  ui->label_fps->setText(QString::number(status.fps, 'f', 1));
-  if(!status.hasBias) {
-    ui->label_t_bias->setText("Never");
-    ui->label_n_bias->setText("0");
-  } else {
-    ui->label_t_bias->setText(QString("%1/%2/%3 %4:%5:%6")
-                                .arg(status.biastime.yr())
-                                .arg(status.biastime.mo())
-                                .arg(status.biastime.dy())
-                                .arg(status.biastime.hr(), 2, 10, QChar('0'))
-                                .arg(status.biastime.mn(), 2, 10, QChar('0'))
-                                .arg(status.biastime.se(), 2, 10, QChar('0')));
-    ui->label_n_bias->setText(QString::number(status.nBias));
+  default: {
+    amjLog::error(std::format("Received unknown packet type: 0x{:02X}",
+                              static_cast<int>(c)));
+    return false;
   }
-  std::cout << "fileframes=" << status.fileframes << std::endl;
-  if(status.fileframes < 0)
-    ui->label_FileFrames->setText("write error");
-  else
-    ui->label_FileFrames->setText(QString::number(status.fileframes));
-}
-
-void DataProcessorGUI::client_status(amjCom::Client, amjCom::Status s) {
-  ui->label_connection_state->setText(
-    QString::fromStdString(s.statedescription()));
+  }
+  return true;
 }

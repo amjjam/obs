@@ -1,36 +1,30 @@
 #ifndef DATAPROCESSORGUI_H
 #define DATAPROCESSORGUI_H
 
-#include <QMainWindow>
-#include <QTimer>
+#include "ObsMainWindow.H"
+#include "ObsStatusBar.H"
+#include "ui_DataProcessorGUI.h"
 
-#include <amjCom/amjCom.H>
-#include <amjQCom.H>
-
-#include "../../DataProcessor/include/DataProcessorStatus.H"
-
-QT_BEGIN_NAMESPACE
-namespace Ui {
-  class DataProcessorGUI;
-}
-QT_END_NAMESPACE
-
-class DataProcessorGUI: public QMainWindow {
+class DataProcessorGUI: public ObsWindow<Ui::DataProcessorGUI> {
   Q_OBJECT
 
 public:
   DataProcessorGUI(QWidget *parent= nullptr);
-  ~DataProcessorGUI();
-
+  ~DataProcessorGUI() override;
 private:
-  Ui::DataProcessorGUI *ui;
-  QTimer update_timer;
-  amjCom::Client client;
-  amjQCom::ClientStatus *clientStatus;
-  void server_updated();
-  void button_clicked();
-  void update_timer_timeout();
-  void client_receive(amjCom::Client, amjCom::Packet &);
-  void client_status(amjCom::Client, amjCom::Status);
+  int32_t version;
+  QLabel *processorState;
+  RateLabel *receiveRate;
+
+  void send_phasorscommand(PhasorsCommand);
+  void send_dataprocessorbaselineconfig();
+  void send_biascommand(BiasCommand);
+  void send_biasstatusrequest();
+  void send_filecommand(FileCommand);
+  void send_filestatusrequest();
+
+  void writeUpdateRequest(amjCom::Packet &) override;
+
+  bool client_receive(amjCom::Packet &) override;
 };
 #endif// DATAPROCESSORGUI_H
