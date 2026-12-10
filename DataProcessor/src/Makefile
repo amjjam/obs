@@ -8,18 +8,19 @@ ifndef LIB
 	LIB=-L/opt/amj/lib
 endif
 
-LIBS=-lamjCom -lamjFourier -lamjInterferometry -lamjTime
+LIBS=-lamjCom -lamjFourier -lamjInterferometry -lamjTime -lamjLog -lamjLogCom
 LDFLAGS= $(LIB)
 
-FLAGS=-Wall -g $(INC)
+FLAGS=-std=c++20 -Wall -g $(INC)
 CPPFLAGS=$(FLAGS)
 
 CPP=g++ $(CPPFLAGS)
 
 DATAPROCESSOR_SRC=processor.C DataProcessorBaselineSim.C \
-	DataProcessorStatus.C \
-	../../shared/src/Phasors.C 
+	../../protocol/src/DataProcessorProtocol.C \
+	../../protocol/src/DataProcessorFormat.C
 DATAPROCESSOR_OBJ=$(DATAPROCESSOR_SRC:.C=.o)
+#	../../shared/src/Phasors.C \
 
 all: DataProcessor
 

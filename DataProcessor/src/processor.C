@@ -75,6 +75,8 @@ help({
 #include <amjFourier.H>
 #include <amjTime.H>
 
+#include "../../protocol/include/DataProcessorProtocol.H"
+
 void parse_args(int argc, char *argv[]);
 void write_to_file(amjFourier::Frame<int16_t>);
 int read_argv_baseline(char *argv[]);
@@ -91,7 +93,6 @@ std::vector<std::string> names;
 time_t t0=0;
 time_t t1;
 
-bool debug=false;
 char state='S';
 
 std::vector<amjCom::Session> server_commands_sessions;
@@ -112,7 +113,6 @@ void simulate_frame();
 #include <thread>
 #include <mutex>
 #include <atomic>
-#include "../include/DataProcessorStatus.H"
 std::mutex mutex;
 //std::atomic<bool> status_running{true};
 struct DataProcessorStatus processor_status;
@@ -144,9 +144,30 @@ std::string filename;
 FILE *fp=nullptr;
 char filetype=0;
 
+// Logging
+#include <amjLog.H>
+#include <amjLogCom.H>
+amjLogCom::Server logServer;
+bool debug=false;
+
+// Version number
+int32_t version=0;
+
 int main(int argc, char *argv[]){
   parse_args(argc,argv);
   
+  // Start logging
+  amjLog::Config config;
+  config.source="DataProcessor";
+  config.application="DataProcessor";
+  config.fileEnabled=true;
+  config.jsonEnabled=true;
+  if(debug)
+    config.level=amjLog::Level::Debug;
+  amjLog::configure(config);
+
+  amjLog::info("Starting fringe tracker");
+
   amjComEndpointSHM r(receiver_frames,"");
   amjComEndpointUDP s("",sender_tracker);
   amjComEndpointUDP p("",sender_phasorviewer);
@@ -367,6 +388,15 @@ void server_commands_status(amjCom::Server, amjCom::Status s){
 }
 
 void server_commands_session_receive(amjCom::Session s, amjCom::Packet &p){
+  try{
+    if(logServer.receive(s,p))
+      return;
+  }
+  catch(const std::exception &e){
+    std::cerr << "Log request: " << e.what() << '\n';
+    return;
+  }
+
   char c=p.read(1)[0];
   
   {
@@ -408,9 +438,18 @@ void server_commands_session_receive(amjCom::Session s, amjCom::Packet &p){
     }
     else if(c=='U'){ // Update
       struct DataProcessorStatus status;
-      status.state=state;
-      status.hasBias=hasBias;
-      status.nBias=nBias;
+      if(state=='S')
+	status.state=DataProcessorStatus::StateType::Stop;
+      else if(state=='P')
+	status.state=DataProcessorStatus::StateType::Phasors;
+      else if(state=='B')
+	status.state=DataProcessorStatus::StateType::Bias;
+      else
+	throw std::runtime_error
+	  (std::format("Unknown state type: {}.",state));
+      //status.state=state;
+      status.hasbias=hasBias;
+      status.nbias=nBias;
       status.biastime=btime;
       status.fps=fps;
       status.fileframes=fileframes;
@@ -465,42 +504,54 @@ void server_frames_session_receive(amjCom::Session S, amjCom::Packet &p){
 	      << ", expected size=1. Ignoring." << std::endl;
     return;
   }
-  //std::cout << "server_frames_session_receive: " << p.data()[0] << std::endl;
 
+  char c=p.data()[0];
   amjCom::Packet q;
-  if(p.data()[0]=='D'){
-    amjFourier::Frame<float> tframe(dframe);
-    tframe.write(q.write(tframe.size()));
-    S->send(q);
-  }
-  else if(p.data()[0]=='R'){
-    amjFourier::Frame<float> tframe(rframe);
-    //std::cout << "rframe.size()=" << rframe.size() << ", tframe.size()=" << tframe.size() << std::endl;
-    tframe.write(q.write(tframe.size()));
-    S->send(q);
-  }
-  else if(p.data()[0]=='T'){
+  memcpy(q.write(1),&c,1);
+  amjFourier::Frame<float> tframe;
+  
+  if(c=='D')
+    tframe=dframe;
+  // {
+  //   amjFourier::Frame<float> tframe(dframe);
+  //   tframe.write(q.write(tframe.size()));
+  //   S->send(q);
+  // }
+  else if(c=='R')
+    tframe=rframe;
+  //   {
+  //   amjFourier::Frame<float> tframe(rframe);
+  //   //std::cout << "rframe.size()=" << rframe.size() << ", tframe.size()=" << tframe.size() << std::endl;
+  //   tframe.write(q.write(tframe.size()));
+  //   S->send(q);
+  // }
+  else if(c=='T'){
     simulate_frame();
-    amjFourier::Frame<float> tframe(sframe);
-    ///std::cout << "T: " << tframe.wL() << ", " << tframe.wF() << std::endl;
-    /*std::cout <<*/ tframe.write(q.write(tframe.size())); /*<< std::endl;*/
-    S->send(q);
+    tframe=sframe;
+    // amjFourier::Frame<float> tframe(sframe);
+    // ///std::cout << "T: " << tframe.wL() << ", " << tframe.wF() << std::endl;
+    // /*std::cout <<*/ tframe.write(q.write(tframe.size())); /*<< std::endl;*/
+    // S->send(q);
   }
-  else if(p.data()[0]=='B'){
-    amjFourier::Frame<float> tframe(bframe);
-    tframe.write(q.write(tframe.size()));
-    S->send(q);
-  }
+  else if(c=='B')
+    tframe=bframe;
+    // {
+    // amjFourier::Frame<float> tframe(bframe);
+    // tframe.write(q.write(tframe.size()));
+    // S->send(q);
+  //}
   else{
     std::cout << "server_frames: receive: error: command="
 	      << p.data()[0] << " is not recognized. Ignoring" << std::endl;
     return;
   }
+  tframe.write(q.write(tframe.size()));
+  S->send(q);
 
-  std::cout << "sent frame: size=" << q.size() << std::endl;
-  for(unsigned int i=0;i<q.size()&&i<25;i++)
-    printf("%02x ",q.data()[i]);
-  printf("\n");
+  // std::cout << "sent frame: size=" << q.size() << std::endl;
+  // for(unsigned int i=0;i<q.size()&&i<25;i++)
+  //   printf("%02x ",q.data()[i]);
+  // printf("\n");
 }
 
 
