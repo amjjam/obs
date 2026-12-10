@@ -1,7 +1,7 @@
 #ifndef DATAPROCESSORBASELINESPANEL_H
 #define DATAPROCESSORBASELINESPANEL_H
 
-#include "DataProcessorBaselineConfig.H"
+#include "../../protocol/include/DataProcessorProtocol.H"
 
 #include <QWidget>
 #include <array>
