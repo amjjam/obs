@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>StatusBarExample</class>
+ <widget class="QMainWindow" name="StatusBarExample">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>560</width><height>240</height></rect>
+  </property>
+  <property name="windowTitle"><string>ObsStatusBar example</string></property>
+  <widget class="QWidget" name="centralwidget"/>
+  <widget class="ObsStatusBar" name="statusbar">
+   <widget class="QWidget" name="statusContents">
+    <layout class="QHBoxLayout" name="statusLayout">
+     <property name="leftMargin"><number>0</number></property>
+     <property name="topMargin"><number>0</number></property>
+     <property name="rightMargin"><number>0</number></property>
+     <property name="bottomMargin"><number>0</number></property>
+     <item>
+      <spacer name="statusSpacer">
+       <property name="orientation"><enum>Qt::Horizontal</enum></property>
+       <property name="sizeHint" stdset="0">
+        <size><width>1</width><height>1</height></size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </widget>
+  </widget>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ObsStatusBar</class>
+   <extends>QStatusBar</extends>
+   <header>ObsStatusBar.H</header>
+   <addpagemethod>setContents</addpagemethod>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
+</ui>
