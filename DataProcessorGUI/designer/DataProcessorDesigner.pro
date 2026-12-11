@@ -11,7 +11,7 @@ isEmpty(OBS_ROOT) {
 target.path = "$$OBS_ROOT/lib/designer"
 INSTALLS += target
 
-include(../widgets/DataProcessorBaselinesPanel.pri)
+include(../widgets/BaselinesPanel.pri)
 include(../widgets/BiasRecordingPanel.pri)
 include(../widgets/PhasorsCommandPanel.pri)
 include(../widgets/FileRecordingPanel.pri)

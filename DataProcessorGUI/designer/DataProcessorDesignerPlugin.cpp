@@ -5,7 +5,7 @@
 #include <QString>
 
 #include "BiasRecordingPanel.H"
-#include "DataProcessorBaselinesPanel.H"
+#include "BaselinesPanel.H"
 #include "FileRecordingPanel.H"
 #include "PhasorsCommandPanel.H"
 
@@ -56,9 +56,9 @@ class DataProcessorDesignerPlugin:public QObject,public QDesignerCustomWidgetCol
 public:
   DataProcessorDesignerPlugin(){
     widgets.append(new DataProcessorWidgetPlugin(
-      QStringLiteral("DataProcessorBaselinesPanel"),QStringLiteral("dataProcessorBaselinesPanel"),
+      QStringLiteral("BaselinesPanel"),QStringLiteral("baselinesPanel"),
       tr("Select baselines for DataProcessor"),QSize(560,220),
-      [](QWidget *parent)->QWidget* {return new DataProcessorBaselinesPanel(parent);},this));
+      [](QWidget *parent)->QWidget* {return new BaselinesPanel(parent);},this));
     widgets.append(new DataProcessorWidgetPlugin(
       QStringLiteral("BiasRecordingPanel"),QStringLiteral("biasRecordingPanel"),
       tr("Record a bias frame and display its status"),QSize(360,110),
