@@ -90,12 +90,7 @@ FileRecordingPanel::FileRecordingPanel(QWidget *parent)
   connect(interval,&QDoubleSpinBox::valueChanged,this,[this](double seconds){
     requestTimer.setInterval(qRound(seconds*1000));
   });
-  connect(&requestTimer,&QTimer::timeout,this,[this]{
-    if(awaitingStatus)
-      return;
-    awaitingStatus=true;
-    emit request();
-  });
+  connect(&requestTimer,&QTimer::timeout,this,&FileRecordingPanel::refreshStatus);
 
   connect(filename,&QLineEdit::textChanged,this,&FileRecordingPanel::updateControls);
   connect(frameLimit,&QLineEdit::textChanged,this,&FileRecordingPanel::updateControls);
@@ -119,6 +114,13 @@ FileRecordingPanel::FileRecordingPanel(QWidget *parent)
   updateControls();
 }
 
+void FileRecordingPanel::refreshStatus(){
+  if(awaitingStatus)
+    return;
+  awaitingStatus=true;
+  emit request();
+}
+
 void FileRecordingPanel::status(const FileStatus& file){
   if(!awaitingStatus)
     return;
@@ -126,6 +128,10 @@ void FileRecordingPanel::status(const FileStatus& file){
   recorded->setText(QString::number(file.nFrames));
   if(file.status==FileStatus::Writing){
     state->setText(stopping?tr("Stopping"):tr("Writing"));
+    if(!requestTimer.isActive()){
+      requestTimer.start();
+      updateControls();
+    }
     return;
   }
 
@@ -136,7 +142,7 @@ void FileRecordingPanel::status(const FileStatus& file){
 }
 
 void FileRecordingPanel::communicationError(){
-  if(!requestTimer.isActive())
+  if(!requestTimer.isActive() && !awaitingStatus)
     return;
   requestTimer.stop();
   awaitingStatus=false;

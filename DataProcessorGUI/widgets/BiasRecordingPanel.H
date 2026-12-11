@@ -16,7 +16,9 @@ class BiasRecordingPanel:public QGroupBox{
 public:
   explicit BiasRecordingPanel(QWidget *parent=nullptr);
   BiasStatusRequest get_request() const {return {};}
+  void refreshStatus();
   void status(const BiasStatus& bias);
+  void communicationError();
 
 signals:
   void command(BiasCommand bias);
@@ -29,11 +31,13 @@ private:
   QLineEdit *frames;
   QPushButton *start;
   QPushButton *cancel;
-  QLabel *lastBias;
-  QLabel *framesRecorded;
-  QLabel *state;
+  QLabel *storedTime;
+  QLabel *storedFrames;
+  QLabel *recordingTime;
+  QLabel *recordedFrames;
   QTimer requestTimer;
   bool recording=false;
+  bool awaitingStatus=false;
 };
 
 #endif

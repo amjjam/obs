@@ -10,20 +10,34 @@
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 
+namespace {
+const auto unavailable=QStringLiteral("--");
+
+QString formatBiasTime(const amjTime& t){
+  const QDate date(t.yr(),t.mo(),t.dy());
+  const QTime time(t.hr(),t.mn(),t.se());
+  if(!date.isValid() || !time.isValid())
+    return unavailable;
+  return date.toString(Qt::ISODate)+QLatin1Char(' ')+time.toString(Qt::ISODate);
+}
+}
+
 BiasRecordingPanel::BiasRecordingPanel(QWidget *parent)
   :QGroupBox(parent),
    frames(new QLineEdit(QStringLiteral("1000"),this)),
    start(new QPushButton(tr("Start"),this)),
    cancel(new QPushButton(tr("Cancel"),this)),
-   lastBias(new QLabel(this)),
-   framesRecorded(new QLabel(this)),
-   state(new QLabel(this)){
+   storedTime(new QLabel(this)),
+   storedFrames(new QLabel(this)),
+   recordingTime(new QLabel(this)),
+   recordedFrames(new QLabel(this)){
   frames->setObjectName(QStringLiteral("framesToRecord"));
   start->setObjectName(QStringLiteral("startButton"));
   cancel->setObjectName(QStringLiteral("cancelButton"));
-  lastBias->setObjectName(QStringLiteral("lastBias"));
-  framesRecorded->setObjectName(QStringLiteral("framesRecorded"));
-  state->setObjectName(QStringLiteral("recordingState"));
+  storedTime->setObjectName(QStringLiteral("storedBiasTime"));
+  storedFrames->setObjectName(QStringLiteral("storedBiasFrames"));
+  recordingTime->setObjectName(QStringLiteral("recordingTime"));
+  recordedFrames->setObjectName(QStringLiteral("framesRecorded"));
 
   frames->setMaximumWidth(110);
   frames->setAlignment(Qt::AlignRight);
@@ -31,12 +45,6 @@ BiasRecordingPanel::BiasRecordingPanel(QWidget *parent)
     QRegularExpression(QStringLiteral("[0-9]{1,10}")),frames));
   start->setAutoDefault(false);
   cancel->setAutoDefault(false);
-
-  auto *controls=new QHBoxLayout;
-  controls->addWidget(frames);
-  controls->addStretch();
-  controls->addWidget(start);
-  controls->addWidget(cancel);
 
   auto *framesLabel=new QLabel(tr("Record:"),this);
   framesLabel->setBuddy(frames);
@@ -51,37 +59,42 @@ BiasRecordingPanel::BiasRecordingPanel(QWidget *parent)
   interval->setAlignment(Qt::AlignRight);
   interval->setFixedWidth(frames->maximumWidth()*3/5);
 
-  const auto countMetrics=framesRecorded->fontMetrics();
+  auto *intervalLabel=new QLabel(tr("Interval:"),this);
+  intervalLabel->setBuddy(interval);
+  auto *controls=new QHBoxLayout;
+  controls->setSpacing(4);
+  controls->addWidget(framesLabel);
+  controls->addWidget(frames);
+  controls->addStretch();
+  controls->addWidget(start);
+  controls->addWidget(cancel);
+  controls->addWidget(intervalLabel);
+  controls->addWidget(interval);
+
+  const auto countMetrics=storedFrames->fontMetrics();
   int countWidth=0;
   for(const QChar digit:QStringLiteral("0123456789"))
     countWidth=qMax(countWidth,countMetrics.horizontalAdvance(QString(5,digit)));
-  framesRecorded->setMinimumWidth(countWidth);
-  framesRecorded->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
-
-  auto *biasRow=new QHBoxLayout;
-  biasRow->addWidget(lastBias);
-  biasRow->addStretch();
-  biasRow->addWidget(new QLabel(tr("Recorded:"),this));
-  biasRow->addWidget(framesRecorded);
-
-  auto *intervalLabel=new QLabel(tr("Interval:"),this);
-  intervalLabel->setBuddy(interval);
-  auto *stateRow=new QHBoxLayout;
-  stateRow->addWidget(state);
-  stateRow->addStretch();
-  stateRow->addWidget(intervalLabel);
-  stateRow->addWidget(interval);
 
   auto *form=new QFormLayout(this);
-  form->addRow(framesLabel,controls);
-  form->addRow(tr("Last bias:"),biasRow);
-  form->addRow(tr("State:"),stateRow);
+  form->addRow(controls);
+  const auto addStatusRow=[form,countWidth](const QString& label,QLabel *time,QLabel *count){
+    count->setMinimumWidth(countWidth);
+    count->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+    auto *row=new QHBoxLayout;
+    row->addWidget(time);
+    row->addStretch();
+    row->addWidget(count);
+    form->addRow(label,row);
+  };
+  addStatusRow(tr("Stored:"),storedTime,storedFrames);
+  addStatusRow(tr("Recording:"),recordingTime,recordedFrames);
 
   requestTimer.setInterval(qRound(interval->value()*1000));
   connect(interval,&QDoubleSpinBox::valueChanged,this,[this](double seconds){
     requestTimer.setInterval(qRound(seconds*1000));
   });
-  connect(&requestTimer,&QTimer::timeout,this,&BiasRecordingPanel::request);
+  connect(&requestTimer,&QTimer::timeout,this,&BiasRecordingPanel::refreshStatus);
 
   connect(frames,&QLineEdit::textChanged,this,&BiasRecordingPanel::updateControls);
   connect(start,&QPushButton::clicked,this,[this]{
@@ -97,23 +110,29 @@ BiasRecordingPanel::BiasRecordingPanel(QWidget *parent)
   status(BiasStatus{});
 }
 
+void BiasRecordingPanel::refreshStatus(){
+  if(awaitingStatus)
+    return;
+  awaitingStatus=true;
+  emit request();
+}
+
+void BiasRecordingPanel::communicationError(){
+  requestTimer.stop();
+  awaitingStatus=false;
+}
+
 void BiasRecordingPanel::status(const BiasStatus& bias){
   recording=bias.recording!=0;
   if(!recording)
     requestTimer.stop();
-  QString stamp=QStringLiteral("---");
-  if(bias.hasbias){
-    const auto& t=bias.biastime;
-    const QDate date(t.yr(),t.mo(),t.dy());
-    const QTime time(t.hr(),t.mn(),t.se());
-    if(date.isValid() && time.isValid())
-      stamp=date.toString(Qt::ISODate)+QLatin1Char(' ')+time.toString(Qt::ISODate);
-  }
-  lastBias->setText(stamp);
-
-  const auto count=recording ? bias.recorded : (bias.hasbias ? bias.nframes : 0);
-  framesRecorded->setText(QString::number(count));
-  state->setText(recording ? tr("Recording") : (bias.hasbias ? tr("Complete") : tr("None")));
+  else if(awaitingStatus && !requestTimer.isActive())
+    requestTimer.start();
+  awaitingStatus=false;
+  storedTime->setText(bias.hasbias ? formatBiasTime(bias.biastime) : unavailable);
+  storedFrames->setText(bias.hasbias ? QString::number(bias.nframes) : unavailable);
+  recordingTime->setText(recording ? formatBiasTime(bias.recordingtime) : unavailable);
+  recordedFrames->setText(recording ? QString::number(bias.nrecorded) : unavailable);
   updateControls();
 }
 

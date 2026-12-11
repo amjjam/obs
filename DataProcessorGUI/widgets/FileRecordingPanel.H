@@ -20,6 +20,7 @@ class FileRecordingPanel:public QGroupBox{
 public:
   explicit FileRecordingPanel(QWidget *parent=nullptr);
   FileStatusRequest get_request() const {return {};}
+  void refreshStatus();
   void status(const FileStatus& file);
   void communicationError();
 

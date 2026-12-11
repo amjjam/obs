@@ -48,6 +48,25 @@ DataProcessorGUI::DataProcessorGUI(QWidget *parent)
   row->addWidget(receiveRate);
   static_cast<ObsStatusBar *>(statusBar())->rate()->setTitle(tr("Tr:"));
   static_cast<ObsStatusBar *>(statusBar())->setContents(contents);
+
+  // Stops and starts BiasRecordingPanel and FileRecordingPanel polling
+  // in connection with network connects and disconnects
+  connect(this, &ObsMainWindow::setclientstatus, this,
+          [bias= ui->biasRecordingPanel, file= ui->fileRecordingPanel,
+           wasConnected= false](const amjCom::Status &s) mutable {
+            if(!s) {
+              wasConnected= false;
+              bias->communicationError();
+              file->communicationError();
+              return;
+            }
+            if(wasConnected)
+              return;
+
+            wasConnected= true;
+            bias->refreshStatus();
+            file->refreshStatus();
+          });
 }
 
 DataProcessorGUI::~DataProcessorGUI() {
@@ -56,7 +75,7 @@ DataProcessorGUI::~DataProcessorGUI() {
 
 void DataProcessorGUI::send_phasorscommand(PhasorsCommand c) {
   amjCom::Packet p;
-  write(p, (uint8_t)PHASORSCOMMAND);
+  write(p, 'P');
   c.write(p.write(c.size()));
   SendResult r;
   switch(r= send(p)) {
@@ -125,6 +144,7 @@ void DataProcessorGUI::send_biasstatusrequest() {
   default:
     amjLog::debug(std::format("Failed to send ({}) BiasStatusRequest : {}",
                               SendResult2string(r), dpf::format(c, 1)));
+    ui->biasRecordingPanel->communicationError();
   }
 }
 
@@ -157,6 +177,7 @@ void DataProcessorGUI::send_filestatusrequest() {
   default:
     amjLog::debug(std::format("Failed to send ({}) FileStatusRequest: {}",
                               SendResult2string(r), dpf::format(c, 1)));
+    ui->fileRecordingPanel->communicationError();
   }
 }
 
