@@ -2,11 +2,6 @@
 #define FRINGETRACKERGUI_H
 
 #include <QMainWindow>
-// #include <QVector>
-// #include <QRadioButton>
-// #include <QCheckBox>
-// #include <QLineEdit>
-// #include <QUdpSocket>
 
 #include <amjCom/amjComTCP.H>
 #include <amjCom/amjPacket.H>
@@ -16,17 +11,8 @@
 
 #include "../../protocol/include/FringeTrackerProtocol.H"
 
-// #include "../../FringeTracker/include/StateMachine.H"
 
 #include <iostream>
-
-// #define SLIDER_MIN 0
-// #define SLIDER_MAX 1000
-// #define SNR_MIN 1
-// #define SNR_MAX 300
-
-// #define TRACKER_ADDRESS "127.0.0.1"
-// #define TRACKER_PORT 27010
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class FringeTrackerGUI; }
@@ -64,8 +50,6 @@ private:
 
   int32_t counter= 0;
 
-  // std::vector<FringeTrackerStateMachineConfig> smcs;
-
   void configEdited();
 
   void server_updated(QString);
@@ -83,13 +67,5 @@ private:
   };
   std::shared_ptr<CallbackTarget> callbackTarget
     = std::make_shared<CallbackTarget>();
-
-  // void update_config(uint32_t, std::vector<std::string>);
-
-  // void slider(int);
-  // void state_machine_change();
-  // void delay_machine_change();
-
-  // void updateNames(std::vector<std::string>);
 };
 #endif // FRINGETRACKERGUI_H
