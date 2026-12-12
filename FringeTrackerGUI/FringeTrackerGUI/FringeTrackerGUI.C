@@ -103,11 +103,7 @@ void FringeTrackerGUI::configEdited() {
   const QObject *s= sender();
   amjCom::Packet p;
   *p.write(1)= 'G';
-  {
-    // std::lock_guard<std::mutex> lock(mutex_version);
-    write(p, ui->stateMachinesPanel->config().version);
-    // memcpy(p.write(sizeof(uint32_t)), &version, sizeof(uint32_t));
-  }
+  write(p, ui->stateMachinesPanel->config().version);
   if(s == ui->fringeTrackerCommandPanel) {
     *p.write(1)= '1';
     FringeTrackerCommand c= ui->fringeTrackerCommandPanel->config();
@@ -212,10 +208,7 @@ void FringeTrackerGUI::client_request_update() {
   amjCom::Packet p;
   write(p, 'G');
   int32_t version= ui->stateMachinesPanel->config().version;
-  {
-    // std::lock_guard<std::mutex> lock(mutex_version);
-    write(p, version);
-  }
+  write(p, version);
   write(p, '\0');
   if(!send(p))
     amjLog::debug(
@@ -237,9 +230,6 @@ void FringeTrackerGUI::client_receive(amjCom::Client _c, amjCom::Packet &p) {
       BaselineNameConfig b;
       b.read1(p.read(b.size1()));
       b.read2(p.read(b.size2()));
-      // QMetaObject::invokeMethod(this,
-      //                           &FringeTrackerGUI::new_BaselineNameConfig,
-      //                           Qt::QueuedConnection, b);
       QMetaObject::invokeMethod(
         this,
         [this, b= std::move(b)] {
@@ -264,22 +254,6 @@ void FringeTrackerGUI::client_receive(amjCom::Client _c, amjCom::Packet &p) {
     c= p.read(1)[0];
   }
 }
-
-// void FringeTrackerGUI::new_BaselineNameConfig(const BaselineNameConfig &b) {
-//   ui->stateMachinesPanel->config(b);
-//   amjLog::debug("New BaselineNameConfig: " + ftf::format(b, 1));
-//   StateMachinesConfig c= ui->stateMachinesPanel->config();
-//   amjCom::Packet p;
-//   write(p, 'G');
-//   write(p, c.version);
-//   c.write(p.write(c.size()));
-//   if(send(p))
-//     amjLog::debug("Sent new StateMachinesConfig: " + ftf::format(c, 1));
-//   else
-//     amjLog::warn("Could not send updated StateMachinesConfig because there
-//     is "
-//                  "no client present");
-// }
 
 bool FringeTrackerGUI::send(amjCom::Packet &p) {
   std::lock_guard<std::mutex> lock(mutex_client);

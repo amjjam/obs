@@ -42,8 +42,6 @@ private:
   amjQCom::ClientStatus *clientStatus;
   amjCom::Client client;
   std::mutex mutex_client;
-  // int32_t version= -1;
-  // std::mutex mutex_version;
 
   QTimer update_timer;
 
