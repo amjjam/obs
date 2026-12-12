@@ -281,7 +281,7 @@ void *frame_rate(void *){
   using Clock=std::chrono::steady_clock;
   constexpr auto period=std::chrono::seconds(1);
 
-  uint64_t old_rcounter=tcounter,old_tcounter=tcounter;
+  uint64_t old_rcounter=rcounter,old_tcounter=tcounter;
 
   for(auto next=Clock::now()+period;;next+=period){
     std::this_thread::sleep_until(next);
