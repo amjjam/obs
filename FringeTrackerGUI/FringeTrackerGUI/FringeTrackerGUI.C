@@ -248,14 +248,18 @@ void FringeTrackerGUI::client_receive(amjCom::Client _c, amjCom::Packet &p) {
         },
         Qt::QueuedConnection);
     } else if(c == 'U') {
-      amjTime T;
-      T.read(p.read(T.size()));
-      uint32_t framerate;
-      read(p, framerate);
-      QMetaObject::invokeMethod(this, [this, T, framerate] {
-        timeDisplay->setTime(T);
-        frameRate->setText(QString::number(framerate));
-      });
+      FringeTrackerStatus s;
+      s.read(p.read(s.size()));
+      // The code which sets the values needs to be updated, but I
+      // decided to first update FringeTrackerGUI to use ObsMainWindow
+      // amjTime T;
+      // T.read(p.read(T.size()));
+      // uint32_t framerate;
+      // read(p, framerate);
+      // QMetaObject::invokeMethod(this, [this, T, framerate] {
+      //   timeDisplay->setTime(T);
+      //   frameRate->setText(QString::number(framerate));
+      // });
     }
     c= p.read(1)[0];
   }
