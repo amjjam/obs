@@ -599,8 +599,8 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
       }
       default:
 	amjLog::error(std::format("FringeTracker::server_session_receive:"
-		       " unknown section: {} ({:#x}).",c,
-		       static_cast<uint8_t>(cc)));
+				  " under {}: unknown section: {} (0x{:02x}).",
+				  c,cc,static_cast<uint8_t>(cc)));
 	error=true;
       }
       if(error)
