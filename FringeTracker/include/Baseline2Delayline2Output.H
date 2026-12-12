@@ -16,6 +16,7 @@ class Baseline2Delayline2Output{
 public:
   bool config(const Baseline2DelaylineLinearConfig &);
   bool config(const OutputConfig &);
+  OutputConfig config() const {return out;}
   // Returns true when dm is ready to send.
   bool operator()(const std::vector<T> &bm,std::vector<T> &dm,int32_t pversion);
 private:

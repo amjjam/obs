@@ -5,6 +5,7 @@ amjArg::Help
 help({
     "tracker [--<switch> <options>]",
     "",
+    "--debug turn debugging on, generates debug messages",
     "--baseline <name> <nchans> <lambda0> <lambda1> <nOver> <nIncoherent> <nSmooth>",
     "  Defines a baseline with name <name> it has <nchans> wavelength channels",
     "  equally-spaced in wavenumber between shorter wavelength <lambda0> and",
@@ -62,6 +63,10 @@ help({
 #include "../include/Baseline2Delayline2Output.H"
 #include "../include/DelayFilter.H"
 
+#include "../../protocol/include/FringeTrackerFormat.H"
+#include "../include/PhasorsFormat.H"
+namespace ftf=FringeTrackerFormat;
+
 #include "../../shared/include/Timing.H"
 
 #include "../include/Machines.H"
@@ -91,6 +96,12 @@ help({
 void parse_args(int,char *[]);
 void* sample_tracker_stats(void *);
 void resizetrackerstats();
+
+// Logging
+#include <amjLog.H>
+#include <amjLogCom.H>
+amjLogCom::Server logServer;
+bool debug=false;
 
 std::string receiver_phasors="127.0.0.1:27001";
 std::string sender_movements;
@@ -126,13 +137,13 @@ std::vector<FringeTrackerStateMachineStatistics> stats;
 bool flag_resizetrackerstats=true;
 
 // For logging
-std::string trackerlog;
-std::ofstream fplog;
-void sigterm_callback(int s){
-  if(fplog.is_open())
-    fplog.close();
-  exit(0);
-}
+// std::string trackerlog;
+// std::ofstream fplog;
+// void sigterm_callback(int s){
+//   if(fplog.is_open())
+//     fplog.close();
+//   exit(0);
+// }
 
 
 // TCP server
@@ -153,7 +164,20 @@ enum class RunState: uint8_t{Running=1,Stopped=2};
 std::atomic<RunState> runstate=RunState::Running;
 
 int main(int argc, char *argv[]){
+  // Parse command-line arguments
   parse_args(argc,argv);
+  
+  // Start logging
+  amjLog::Config config;
+  config.source="FringeTracker";
+  config.application="FringeTracker";
+  config.fileEnabled=true;
+  config.jsonEnabled=true;
+  if(debug)
+    config.level=amjLog::Level::Debug;
+  amjLog::configure(config);
+
+  amjLog::info("Starting fringe tracker");
   
   
   // This should remain, to sample tracker stats, but should not send anything
@@ -181,21 +205,21 @@ int main(int argc, char *argv[]){
   server->start();
   
   // Open trackerlog and write header information
-  if(trackerlog.size()>0){
-    fplog.open(trackerlog.c_str(),std::ios::binary|std::ios::out);
-    int32_t nBaselines=sm.size();
-    fplog.write((char *)&nBaselines,sizeof(int32_t));
-    fplog.write((char *)&nDelaylines,sizeof(int));
-    for(unsigned int i=0;i<sm.size();i++)
-      fplog.write((char *)sm[i].name().c_str(),
-		  sm[i].name().size()+1);
-    for(int i=0;i<sm[0].nstates();i++)
-      fplog.write((char *)sm[0].stateName(i).c_str(),
-		  sm[0].stateName(i).size()+1);
-  }
+  // if(trackerlog.size()>0){
+  //   fplog.open(trackerlog.c_str(),std::ios::binary|std::ios::out);
+  //   int32_t nBaselines=sm.size();
+  //   fplog.write((char *)&nBaselines,sizeof(int32_t));
+  //   fplog.write((char *)&nDelaylines,sizeof(int));
+  //   for(unsigned int i=0;i<sm.size();i++)
+  //     fplog.write((char *)sm[i].name().c_str(),
+  // 		  sm[i].name().size()+1);
+  //   for(int i=0;i<sm[0].nstates();i++)
+  //     fplog.write((char *)sm[0].stateName(i).c_str(),
+  // 		  sm[0].stateName(i).size()+1);
+  // }
 
   // For cleanly closing the log file on SIGTERM
-  signal(SIGTERM,&sigterm_callback);
+  //signal(SIGTERM,&sigterm_callback);
   
   while(true){
     packet.clear();
@@ -221,6 +245,7 @@ int main(int argc, char *argv[]){
 	ph[j].read2(packet.read(ph[j].memsize2()));
       }
       if(new_pversion!=pversion){
+	amjLog::info("new baselines config: "+ftf::format(new_pversion,ph,1));
 	pha.config(ph);
 	cps.config(ph);
 	{
@@ -323,28 +348,28 @@ int main(int argc, char *argv[]){
     // s.send(packet);
     
     // If the log file is open write an entry to it
-    if(fplog.is_open()){
-      struct timespec t=T.toTimespec();
-      int32_t tt=t.tv_sec;
-      fplog.write((char *)&tt,sizeof(int32_t));
-      tt=t.tv_nsec;
-      fplog.write((char *)&tt,sizeof(int32_t));
-      for(unsigned int i=0;i<sm.size();i++){
-	uint8_t state=sm[i].state();
-	fplog.write((char *)&state,sizeof(uint8_t));
-	fplog.write((char *)&sm[i].getConfig().snrFound,sizeof(float));
-	fplog.write((char *)&sm[i].getConfig().snrLost,sizeof(float));
-	float snr=sm[i].snr();
-	fplog.write((char *)&snr,sizeof(float));
-      }
-      for(int i=0;i<nDelaylines;i++)
-	fplog.write((char *)&dm[i],sizeof(float));
-    } 
+  //   if(fplog.is_open()){
+  //     struct timespec t=T.toTimespec();
+  //     int32_t tt=t.tv_sec;
+  //     fplog.write((char *)&tt,sizeof(int32_t));
+  //     tt=t.tv_nsec;
+  //     fplog.write((char *)&tt,sizeof(int32_t));
+  //     for(unsigned int i=0;i<sm.size();i++){
+  // 	uint8_t state=sm[i].state();
+  // 	fplog.write((char *)&state,sizeof(uint8_t));
+  // 	fplog.write((char *)&sm[i].getConfig().snrFound,sizeof(float));
+  // 	fplog.write((char *)&sm[i].getConfig().snrLost,sizeof(float));
+  // 	float snr=sm[i].snr();
+  // 	fplog.write((char *)&snr,sizeof(float));
+  //     }
+  //     for(int i=0;i<nDelaylines;i++)
+  // 	fplog.write((char *)&dm[i],sizeof(float));
+  //   } 
 
     std::lock_guard<std::mutex> lock(m_frame_counter);
     frame_counter++;
   }    
-    
+  
   return 0;
 }
 
@@ -352,7 +377,10 @@ void parse_args(int argc, char *argv[]){
   help.help(argc,argv);
   
   for(int i=1;i<argc;i++){
-    if(strcmp(argv[i],"--receiver-phasors")==0){
+    if(strcmp(argv[i],"--debug")==0){
+      debug=true;
+    }
+    else if(strcmp(argv[i],"--receiver-phasors")==0){
       i++;
       receiver_phasors=argv[i];
     }
@@ -380,10 +408,6 @@ void parse_args(int argc, char *argv[]){
 		  << std::endl;
 	exit(EXIT_FAILURE);
       }
-    }
-    else if(strcmp(argv[i],"--trackerlog")==0){
-      i++;
-      trackerlog=argv[i];
     }
     else{
       std::cout << "unrecognized parameter: " << argv[i] << std::endl;
@@ -420,29 +444,47 @@ void *statemachine_statistics(void *dummy){
   return nullptr;
 }
 
-void server_session(amjCom::Server,amjCom::Session S){
-  std::cout << "server_session: new session" << std::endl;
+void server_session(amjCom::Server server,amjCom::Session S){
+  amjLog::info(std::format("server_session: new session: server={}, "
+			   "session={}",static_cast<void *>(server.get()),
+			   static_cast<void *>(S.get())));
   S->start([&](amjCom::Session S, amjCom::Packet &p){
     server_session_receive(S,p);},
     [&](amjCom::Session S, amjCom::Status s){
       server_session_status(S,s);});
   server_sessions.push_back(S);
+  std::string message="server_session: active sessions: [";
+  for(size_t i=0;i<server_sessions.size();i++){
+    message+=std::format("{}",static_cast<void*>(server_sessions[i].get()));
+    if(i<server_sessions.size()-1)
+      message+=",";
+  }
+  message+="]";
+  amjLog::info(message);
 }
 
-void server_status(amjCom::Server,amjCom::Status s){
-  if(s.error()){
-    std::cout << "FringeTracker: server: Error: "
-	      << s.errormessage() << std::endl;
-  }
-  
+void server_status(amjCom::Server server,amjCom::Status s){
+  std::string message=std::format("server {}: ",
+				  static_cast<void*>(server.get()));
+  if(s.error())
+    amjLog::warn(message+"error: "+s.errormessage());
   if(s.state())
-    std::cout << "FringeTracker: server: State: "
-	      << s.statedescription() << std::endl;
-
+    amjLog::info(message+"state: "+s.statedescription());
+  //std::cout << "FringeTracker: server: State: "
+  //<< s.statedescription() << std::endl;
 }
 
 
 void server_session_receive(amjCom::Session s, amjCom::Packet &p){
+  try{
+    if(logServer.receive(s,p))
+      return;
+  }
+  catch(const std::exception &e){
+    std::cerr << "Log request: " << e.what() << '\n';
+    return;
+  }
+  
   amjCom::Packet q;
   char c;
   read(p,c);
@@ -451,32 +493,35 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
     read(p,version);
     // first verify FringeTrackerGUI has the right version
     {
+      std::string message;
       std::lock_guard<std::mutex> lock(m_ph);
       if(version!=pversion){
-	std::cout << "wrong version" << std::endl;
 	write(q,'B');
 	BaselineNameConfig bnc;
 	bnc.version=pversion;
 	for(auto &iph:ph)
 	  bnc.names.push_back(iph.name());
+	amjLog::warn(std::format("server_session_receive: GUI reported wrong "
+				 "version {}, sending correct version {}: ",
+				 version,pversion)+ftf::format(bnc,1));
 	bnc.write(q.write(bnc.size()));
 	write(q,'\0');
-	// Need a mutex lock here
+	// Need a mutex lock here and existence check
 	s->send(q);
-	std::cout << "sent BaselineNameConfig" << std::endl;
 	return;
       }
     }
     // Read configuration packets until end
-    // In this section we may need to lock m_ph in places also and check pversion
+    bool error=false;
     uint8_t cc;
     read(p,cc);
     while(cc!='\0'){
       switch(cc){
-      case '1':
-	uint8_t command;
-	read(p,command);
-	switch(static_cast<FringeTrackerCommand::CommandType>(command)){
+      case '1':{
+	FringeTrackerCommand c;
+	c.read(p.read(c.size()));
+	amjLog::info("FringeTrackerCommand: "+ftf::format(c,1));
+	switch(static_cast<FringeTrackerCommand::CommandType>(c.cmd)){
 	case FringeTrackerCommand::CommandType::Start:
 	  runstate=RunState::Running;
 	  break;
@@ -484,25 +529,29 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
 	  runstate=RunState::Stopped;
 	  break;
 	default:
-	  throw std::runtime_error("FringeTracker: server_session_receive: "
-				   "unknown command value: "
-				   +std::to_string(static_cast<uint8_t>(command)));
+	  amjLog::error("FringeTrackerCommand: unknown command value: "
+			+std::to_string(static_cast<uint8_t>(c.cmd)));
 	}
 	break;
+      }
       case '2':{
 	PhasorsAverageConfig c;
 	c.read(p.read(c.size()));
+	amjLog::info("PhasorsAverageConfig: "+ftf::format(c,pha.config(),1));
 	pha.config(c);
 	break;
       }
       case '3':{
 	CalcPowerSpectrumConfig c;
 	c.read(p.read(c.size()));
+	amjLog::info("CalcPowerSpectrumConfig: "+ftf::format(c,cps.config(),1));
 	cps.config(c);
 	break;
       }
       case '4':{
 	PowerSpectrumAverageConfig c;
+	amjLog::info("PowerSpectrumAverageConfig: "
+		     +ftf::format(c,psa.config(),1));
 	c.read(p.read(c.size()));
 	psa.config(c);
 	break;
@@ -510,18 +559,23 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
       case '5':{
 	PowerSpectrumSmoothingConfig c;
 	c.read(p.read(c.size()));
+	amjLog::info("PowerSpectrumSmoothingConfig: "
+		     +ftf::format(c,pss.config(),1));
 	pss.config(c);
 	break;
       }
       case '6':{
 	AnalyzePowerSpectrumConfig c;
 	c.read(p.read(c.size()));
+	amjLog::info("AnalyzePowerSpectrumConfig: "
+		     +ftf::format(c,aps.config(),1));
 	aps.config(c);
 	break;
       }
       case '7':{
 	DelayFilterConfig c;
 	c.read(p.read(c.size()));
+	amjLog::info("DelayFilterConfig: "+ftf::format(c,df.config(),1));
 	df.config(c);
 	break;
       }
@@ -532,20 +586,25 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
 	if(!sm.config(c)){
 	  // Send BaselineNameConfig and return
 	};
+	amjLog::info("StateMachinesConfig: "+ftf::format(c,sm.config(),1));
+	sm.config(c);	
 	break;
       }
       case '9':{
 	OutputConfig c;
 	c.read(p.read(c.size()));
+	amjLog::info("OutputConfig: "+ftf::format(c,b2d2o.config(),1));
 	b2d2o.config(c);
 	break;
       }
       default:
-	throw std::runtime_error
-	  (std::format("FringeTracker::server_session_receive:"
+	amjLog::error(std::format("FringeTracker::server_session_receive:"
 		       " unknown section: {} ({:#x}).",c,
-		       static_cast<uint8_t>(c)));
+		       static_cast<uint8_t>(cc)));
+	error=true;
       }
+      if(error)
+	break;
       read(p,cc);
     }
     // respond with update packet
@@ -710,13 +769,18 @@ Following 'U': amjTime latest time from delay machines (or current time if there
   s->send(q);
 }
 
-void server_session_status(amjCom::Session,amjCom::Status s){
-  if(s.error()){
-    std::cout << "FringeTracker: server_session: Error: "
-	      << s.errormessage() << std::endl;
-  }
+void server_session_status(amjCom::Session session,amjCom::Status s){
+  std::string message=std::format("session {}: ",
+				  static_cast<void*>(session.get()));
+  
+  if(s.error())//{
+    amjLog::warn(message+"error: "+s.errormessage());
+    //std::cout << "FringeTracker: server_session: Error: "
+    //	      << s.errormessage() << std::endl;
+    //}
   
   if(s.state())
-    std::cout << "FringeTracker: server_session: State: "
-	      << s.statedescription() << std::endl;
+    amjLog::info(message+"status: "+s.statedescription());
+  //std::cout << "FringeTracker: server_session: State: "
+  //<< s.statedescription() << std::endl;
 }

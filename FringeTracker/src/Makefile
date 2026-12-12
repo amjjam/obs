@@ -8,7 +8,7 @@ ifndef LIB
 	LIB=-L/opt/amj/lib
 endif
 
-LIBS=-lamjCom -lamjTime -lamjArg -lamjInterferometry
+LIBS=-lamjCom -lamjTime -lamjArg -lamjInterferometry -lamjLog -lamjLogCom
 LDFLAGS= $(LIB)
 
 FLAGS=-Wall -g $(INC) -std=c++20
@@ -17,7 +17,8 @@ CPPFLAGS=$(FLAGS)
 CPP=g++ $(CPPFLAGS)
 
 TRACKER_SRC=tracker.C 	StateMachine.C \
-	../../protocol/src/FringeTrackerProtocol.C
+	../../protocol/src/FringeTrackerProtocol.C \
+	../../protocol/src/FringeTrackerFormat.C 
 
 TRACKER_OBJ=$(TRACKER_SRC:.C=.o)
 
