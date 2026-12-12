@@ -60,6 +60,9 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <optional>
+
+#include <amjTime.H>
 
 #define FRINGETRACKERCOMMAND 0x01
 struct FringeTrackerCommand{
@@ -190,7 +193,7 @@ struct StateMachinesConfig{
   size_t size2();
   size_t read2(uint8_t *);
 private:
-  uint32_t _size2; // only valid after call to read1()
+  std::optional<uint32_t> _size2; // only valid after call to read1()
 };
 
 #define BASELINE2DELAYLINELINEARCONFIG 0x0B
@@ -204,6 +207,18 @@ struct OutputConfig{
   double Max;
   double Gain;
   int32_t stride;
+  size_t size();
+  size_t write(uint8_t *);
+  size_t read(uint8_t *);
+};
+
+#define FRINGETRACKERSTATUS 0X0D
+struct FringeTrackerStatus{
+  amjTime t; // time of last phasors set, or current time if stopped
+  int32_t version; // phasors version
+  uint8_t runstate; // Stopped or running
+  float rrate; // phasors set received per second from DataProcessor
+  float trate; // movement sent per second to delay lines
   size_t size();
   size_t write(uint8_t *);
   size_t read(uint8_t *);
