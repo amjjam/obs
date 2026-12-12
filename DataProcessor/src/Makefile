@@ -16,11 +16,12 @@ CPPFLAGS=$(FLAGS)
 
 CPP=g++ $(CPPFLAGS)
 
-DATAPROCESSOR_SRC=processor.C DataProcessorBaselineSim.C \
+DATAPROCESSOR_SRC=processor.C \
 	../../protocol/src/DataProcessorProtocol.C \
 	../../protocol/src/DataProcessorFormat.C
 DATAPROCESSOR_OBJ=$(DATAPROCESSOR_SRC:.C=.o)
 #	../../shared/src/Phasors.C \
+#DataProcessorBaselineSim.C \
 
 all: DataProcessor
 
