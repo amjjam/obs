@@ -12,18 +12,18 @@ public:
   DataProcessorGUI(QWidget *parent= nullptr);
   ~DataProcessorGUI() override;
 private:
-  int32_t version;
-  QLabel *processorState;
+  StateLabel *processorState;
   RateLabel *receiveRate;
 
   void send_phasorscommand(PhasorsCommand);
-  void send_dataprocessorbaselineconfig();
+  void send_baselineconfig();
   void send_biascommand(BiasCommand);
   void send_biasstatusrequest();
   void send_filecommand(FileCommand);
   void send_filestatusrequest();
+  void send_updaterequest();
 
-  void writeUpdateRequest(amjCom::Packet &) override;
+  // void writeUpdateRequest(amjCom::Packet &) override;
 
   bool client_receive(amjCom::Packet &) override;
 };

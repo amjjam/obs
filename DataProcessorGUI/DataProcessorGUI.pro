@@ -23,7 +23,7 @@ SOURCES += main.C \
     ../protocol/src/DataProcessorProtocol.C \
     ../protocol/src/DataProcessorFormat.C
 
-include($$PWD/widgets/DataProcessorBaselinesPanel.pri)
+include($$PWD/widgets/BaselinesPanel.pri)
 include($$PWD/widgets/BiasRecordingPanel.pri)
 include(../widgets/ObsStatusBar/ObsStatusBar.pri)
 include(../widgets/ObsMainWindow/ObsMainWindow.pri)

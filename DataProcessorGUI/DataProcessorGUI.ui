@@ -52,7 +52,7 @@
     </widget>
    </item>
    <item>
-    <widget class="DataProcessorBaselinesPanel" name="dataProcessorBaselinesPanel"/>
+    <widget class="BaselinesPanel" name="baselinesPanel"/>
    </item>
    <item>
     <widget class="Line" name="line_5">
@@ -100,7 +100,7 @@
   <customwidget>
    <class>DataProcessorBaselinesPanel</class>
    <extends>QWidget</extends>
-   <header>DataProcessorBaselinesPanel.H</header>
+   <header>BaselinesPanel.H</header>
   </customwidget>
   <customwidget>
    <class>BiasRecordingPanel</class>

@@ -37,10 +37,10 @@ namespace{
 
   // Replace the example J, H, and K ranges once the channels are calibrated.
   constexpr std::array<ChannelPreset,4> channelPresets{{
-    {QT_TRANSLATE_NOOP("BaselinesPanel","All"),0,channelCount-1},
-    {"J",217,255},
-    {"H",178,216},
-    {"K",140,177}
+    {QT_TRANSLATE_NOOP("BaselinesPanel","All"),133,channelCount-1},
+    {"J",216,234},
+    {"H",181,220},
+    {"K",133,166}
   }};
 
   void setupBandSelector(QComboBox *band){

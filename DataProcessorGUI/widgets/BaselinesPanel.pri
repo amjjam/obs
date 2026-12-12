@@ -2,7 +2,6 @@ QT += widgets
 
 INCLUDEPATH += "$$PWD" "$$PWD/../../protocol/include"
 HEADERS += "$$PWD/BaselinesPanel.H" \
-           "$$PWD/DataProcessorBaselineConfig.H" \
-           "$$PWD/../../protocol/include/BaselinesConfig.H"
+           "$$PWD/../../protocol/include/DataProcessorProtocol.H"
 SOURCES += "$$PWD/BaselinesPanel.C"
 FORMS += "$$PWD/BaselinesPanel.ui"

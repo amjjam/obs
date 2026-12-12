@@ -1,7 +1,8 @@
 #ifndef BASELINESPANEL_H
 #define BASELINESPANEL_H
 
-#include "BaselinesConfig.H"
+//#include "BaselinesConfig.H"
+#include "../../protocol/include/DataProcessorProtocol.H"
 
 #include <QWidget>
 #include <array>
@@ -21,7 +22,8 @@ public:
   BaselinesConfig config() const;
   // Returns false for an invalid row and leaves the current configuration intact.
   bool setConfig(const BaselinesConfig& config);
-
+  int32_t get_version() const {return version;}
+  
 signals:
   void configEdited();
 
@@ -34,7 +36,7 @@ private:
 
   std::unique_ptr<Ui::BaselinesPanel> ui;
   std::array<double,3> periodPresets{3.34,5.01,10.02};
-  int32_t version=-1;
+  int32_t version=0;
 };
 
 #endif
