@@ -8,5 +8,5 @@ isEmpty(OBS_STATUSBAR_LIBS) {
 
 INCLUDEPATH += $$PWD $$AMJ_PREFIX/include $$AMJ_PREFIX/include/amjCom
 LIBS += $$OBS_STATUSBAR_LIBS
-HEADERS += $$PWD/ObsStatusBar.H $$PWD/RateLabel.H
-SOURCES += $$PWD/ObsStatusBar.C $$PWD/RateLabel.C
+HEADERS += $$PWD/ObsStatusBar.H $$PWD/RateLabel.H $$PWD/StateLabel.H
+SOURCES += $$PWD/ObsStatusBar.C $$PWD/RateLabel.C $$PWD/StateLabel.C

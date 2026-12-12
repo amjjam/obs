@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RateLabel.H"
+#include "StateLabel.H"
 #include <amjQCom.H>
 #include <amjQLog.H>
 #include <amjWidgets.H>
