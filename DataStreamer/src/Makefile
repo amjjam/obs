@@ -11,7 +11,7 @@ endif
 LIBS=-lamjLogCom -lamjLog -lamjCom -lamjFourierFITS -lamjTime -lamjArg
 LDFLAGS=$(LIB)
 
-FLAGS=-std=c++17 -Wall -g -pthread $(INC)
+FLAGS=-std=c++20 -Wall -g -pthread $(INC)
 CPPFLAGS=$(FLAGS)
 
 CPP=g++ $(CPPFLAGS)

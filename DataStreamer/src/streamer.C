@@ -19,7 +19,6 @@ amjArg::Help help
    "  -h        Show this help"
 });
 
-#include <sys/timerfd.h>
 #include <unistd.h>
 #include <cerrno>
 #include <cstdint>
@@ -34,6 +33,7 @@ amjArg::Help help
 #include <condition_variable>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <thread>
 
 using amjFourier::Frame;
@@ -47,6 +47,7 @@ int port=27015;
 std::mutex mutex_file;
 std::condition_variable files_ready;
 std::atomic<bool> files_changed{false};
+uint64_t cadence_revision=0; // Protected by mutex_file.
 
 class FrameRate{
 public:
@@ -97,7 +98,7 @@ void set_message(const std::string &);
 
 void parse_args(int argc, char *argv[]);
 void load(const std::vector<std::string>& files,
-	  std::vector<Frame<int32_t>>& frames,float& cadenceMs,float requestedCadence);
+	  std::vector<Frame<int32_t>>& frames,float& cadenceMs);
 double readCadenceMilliseconds(const Reader& reader);
 std::vector<amjCom::Session> server_sessions;
 void server_session(amjCom::Server,amjCom::Session S);
@@ -105,47 +106,12 @@ void server_status(amjCom::Server, amjCom::Status s);
 void server_session_receive(amjCom::Session s, amjCom::Packet &p);
 void server_session_status(amjCom::Session S, amjCom::Status s);
 
-class Timer{
-public:
-  Timer(double ms){
-    int64_t ns=static_cast<int64_t>(ms*1e6);
-    if(ns<=0) throw std::runtime_error("invalid timer period");
-    fd=timerfd_create(CLOCK_MONOTONIC,TFD_CLOEXEC);
-    if(fd<0) throw std::runtime_error(std::string("timerfd_create failed: ")
-				      +strerror(errno));
-    itimerspec ts{};
-    ts.it_interval={ns/1000000000LL,ns%1000000000LL};
-    ts.it_value=ts.it_interval;
-    if(timerfd_settime(fd,0,&ts,nullptr)<0){
-      int e=errno;
-      close(fd);
-      throw std::runtime_error(std::string("timerfd_settime failed: ")
-			       +strerror(e));
-    }    
-  }
-
-  ~Timer(){ close(fd); }
-  uint64_t wait_next(){
-    uint64_t n;
-    ssize_t nr;
-    do nr=read(fd,&n,sizeof(n)); while(nr<0&&errno==EINTR);
-    if(nr<0)
-      throw std::runtime_error(std::string("timerfd read failed: ")
-			       +strerror(errno));
-    if(nr!=sizeof(n))
-      throw std::runtime_error("short read from timerfd");
-    return n;
-  }
-private:
-  int fd;
-};
-
-
 int main(int argc, char* argv[]){
   try{
     amjLog::Config config;
     config.source="DataStreamer";
-    config.filename="logs/streamer.log";
+    config.application="DataStreamer";
+    config.fileEnabled=true;
     amjLog::configure(config);
     amjLog::info("Starting DataStreamer");
     
@@ -164,22 +130,20 @@ int main(int argc, char* argv[]){
 
     while(true){
       std::vector<std::string> files;
-      float requestedCadence;
       {
 	std::unique_lock<std::mutex> lock(mutex_file);
         if(filenames.empty()) amjLog::info("Waiting for a file list");
 	files_ready.wait(lock,[]{ return !filenames.empty(); });
 	files=filenames;
-        requestedCadence=cadenceOverride1;
 	files_changed=false;
       }
       
       std::vector<Frame<int32_t>> frames;
       float cadenceMs;
       
-      load(files,frames,cadenceMs,requestedCadence);
+      load(files,frames,cadenceMs);
       if(files_changed){
-        amjLog::info("A newer file list arrived during loading; loading the new selection");
+        amjLog::info("Loading interrupted by a control request");
         continue;
       }
 
@@ -188,7 +152,22 @@ int main(int argc, char* argv[]){
       amjComEndpointSHM senderf("",sender_frames);
       amjFourier::Frame<int16_t> framei;
       size_t iframe=0;
-      Timer timer(cadenceMs);
+      const float fitsCadenceMs=cadenceMs;
+      uint64_t revision;
+      auto getCadence=[&]{ // Caller holds mutex_file.
+        return cadenceOverride2>0?cadenceOverride2:
+          cadenceOverride1>0?cadenceOverride1:fitsCadenceMs;
+      };
+      {
+        std::lock_guard<std::mutex> lock(mutex_file);
+        cadenceMs=getCadence();
+        revision=cadence_revision;
+      }
+      auto period=[&]{
+        return std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+          std::chrono::duration<double,std::milli>(cadenceMs));
+      };
+      auto next=std::chrono::steady_clock::now()+period();
       amjLog::info("Starting playback: "+std::to_string(frames.size())+
                    " frames, interval "+std::to_string(cadenceMs)+
                    " ms ("+std::to_string(1000.0/cadenceMs)+" frames/s); repeating");
@@ -200,11 +179,26 @@ int main(int argc, char* argv[]){
 	amjLog::debug("Sending frame "+std::to_string(iframe));
 	senderf.send(packetf);
 	frame_rate.count();
-	uint64_t n=timer.wait_next();
-	if(n>1) amjLog::warn("Timer overrun: "+std::to_string(n)+" periods");
+        {
+          std::unique_lock<std::mutex> lock(mutex_file);
+          while(files_ready.wait_until(lock,next,[&]{
+            return files_changed || cadence_revision!=revision;
+          })){
+            if(files_changed) break;
+            cadenceMs=getCadence();
+            revision=cadence_revision;
+            next=std::chrono::steady_clock::now()+period();
+          }
+          if(files_changed) break;
+        }
+        next+=period();
+        if(next<=std::chrono::steady_clock::now()){
+          amjLog::warn("Frame timer overrun");
+          next=std::chrono::steady_clock::now()+period();
+        }
 	iframe=(iframe+1)%frames.size();
       }
-      amjLog::info("Playback interrupted by an updated file list");
+      amjLog::info("Playback interrupted by a control request");
     }
   }
   catch(const std::exception& e){
@@ -228,8 +222,8 @@ void parse_args(int argc,char *argv[]){
     if(strcmp(argv[i],"-T")==0){
       if(++i>=argc) throw std::runtime_error("-T requires a value");
       cadenceOverride2=std::stod(argv[i]);
-      if(cadenceOverride2<=0.0)
-        throw std::runtime_error("-T must be greater than zero");
+      if(!std::isfinite(cadenceOverride2) || cadenceOverride2<0.001f)
+        throw std::runtime_error("-T must be at least 0.001 ms");
     }
     else if(strcmp(argv[i],"-p")==0){
       if(++i>=argc) throw std::runtime_error("-p requires a value");
@@ -243,13 +237,14 @@ void parse_args(int argc,char *argv[]){
 
 
 void load(const std::vector<std::string>& files,
-	  std::vector<Frame<int32_t>>& frames,float& cadenceMs,float requestedCadence){
+	  std::vector<Frame<int32_t>>& frames,float& cadenceMs){
   frames.clear();
   const auto loadStart=std::chrono::steady_clock::now();
   amjLog::info("Loading selection: "+std::to_string(files.size())+" files");
 
   size_t index=1;
   for(const auto& filename:files){
+    if(files_changed) return;
     const auto fileStart=std::chrono::steady_clock::now();
     Reader reader;
     set_message("Loading "+std::to_string(index)+"/"
@@ -269,6 +264,7 @@ void load(const std::vector<std::string>& files,
       throw std::runtime_error("Could not read FITS file: "+filename);
     }
     
+    if(files_changed) return;
     if(f.empty()){
       amjLog::error("File is empty: "+filename);
       throw std::runtime_error("No frames in FITS file: "+filename);
@@ -276,11 +272,9 @@ void load(const std::vector<std::string>& files,
     
     if(frames.empty()){ // first file
       cadenceMs=readCadenceMilliseconds(reader);
-      if(requestedCadence>0) cadenceMs=requestedCadence;
-      if(cadenceOverride2>0) cadenceMs=cadenceOverride2;
-      const std::string source=cadenceOverride2>0?"command line":
-        requestedCadence>0?"GUI request":"first FITS file";
-      amjLog::info("Playback interval: "+std::to_string(cadenceMs)+" ms, from "+source);
+      if(!std::isfinite(cadenceMs) || cadenceMs<=0)
+        throw std::runtime_error("Invalid FITS frame interval");
+      amjLog::info("FITS frame interval: "+std::to_string(cadenceMs)+" ms");
     }
     
     const auto fileMs=std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -345,6 +339,30 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
     write(p,framerate);
     if(s) s->send(p);
   }
+  else if(c=='S'){
+    {
+      std::lock_guard<std::mutex> lock(mutex_file);
+      filenames.clear();
+      files_changed=true;
+    }
+    files_ready.notify_all();
+    amjLog::info("Stop requested; playback will wait for a new Run command");
+  }
+  else if(c=='I'){
+    if(p.size()-size_t(p.pos())!=sizeof(float)) return;
+    float intervalMs;
+    read(p,intervalMs);
+    if(!std::isfinite(intervalMs) || (intervalMs!=-1.0f && intervalMs<0.001f)) return;
+    {
+      std::lock_guard<std::mutex> lock(mutex_file);
+      cadenceOverride1=intervalMs;
+      cadenceOverride2=-1.0f; // A live GUI change supersedes startup -T.
+      ++cadence_revision;
+    }
+    files_ready.notify_all();
+    amjLog::info(intervalMs>0?"Live frame interval: "+std::to_string(intervalMs)+" ms":
+                 "Live frame interval: use FITS file timing");
+  }
   else if(c=='R'){
     {
       std::lock_guard<std::mutex> lock(mutex_file);
@@ -360,7 +378,7 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
                      std::to_string(cadenceOverride2)+" ms");
       files_changed=true;
     }
-    files_ready.notify_one();
+    files_ready.notify_all();
   }
 }
 
