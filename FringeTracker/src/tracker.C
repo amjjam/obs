@@ -626,6 +626,7 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
     q.clear();
     write(q,'U');
     c.write(q.write(c.size()));
+    write(q,'\0');
     // Need a lock on s
     s->send(q);
   } // end if c=='B'
