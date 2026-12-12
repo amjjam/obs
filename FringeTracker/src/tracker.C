@@ -94,8 +94,7 @@ namespace ftf=FringeTrackerFormat;
 #include <amjInterferometry.H>
 
 void parse_args(int,char *[]);
-void* sample_tracker_stats(void *);
-void resizetrackerstats();
+//void resizetrackerstats();
 
 // Logging
 #include <amjLog.H>
@@ -154,10 +153,14 @@ void server_status(amjCom::Server,amjCom::Status);
 void server_session_receive(amjCom::Session,amjCom::Packet &);
 void server_session_status(amjCom::Session,amjCom::Status);
 
-// Continuously running counter
-uint64_t frame_counter=0;
-uint32_t frame_rate=0;
-std::mutex m_frame_counter;
+// Rate calculations
+#include <chrono>
+#include <thread>
+std::atomic<uint64_t> rcounter{0};
+std::atomic<uint64_t> tcounter{0};
+std::atomic<float> rrate{0};
+std::atomic<float> trate{0};
+void *rate_calculation(void *);
 
 // Run state
 enum class RunState: uint8_t{Running=1,Stopped=2};
@@ -182,8 +185,8 @@ int main(int argc, char *argv[]){
   
   // This should remain, to sample tracker stats, but should not send anything
   // Create a thread to sample the fringe trackers states and send statistics
-  pthread_t thread_tracker_stats;
-  if(pthread_create(&thread_tracker_stats,nullptr,sample_tracker_stats,
+  pthread_t thread_rate_calculation;
+  if(pthread_create(&thread_rate_calculation,nullptr,rate_calculation,
 		    nullptr)!=0){
     perror("could not start thread_tracker_stats");
     exit(EXIT_FAILURE);
@@ -225,6 +228,8 @@ int main(int argc, char *argv[]){
     packet.clear();
     r.receive(packet);
 
+    rcounter++;
+
     if(runstate!=RunState::Running)
       continue; // Elsewhere, when runstate is set to not Running, put
 		// state machines into state STOP
@@ -265,10 +270,6 @@ int main(int argc, char *argv[]){
 	pversion=new_pversion;
       }
     }
-    
-    // Print frame count
-    if(frame_counter%100==0)
-      std::cout << "nframes/100=" << frame_counter/100 << std::endl;
     
     // Average phasors
     {
@@ -366,8 +367,7 @@ int main(int argc, char *argv[]){
   // 	fplog.write((char *)&dm[i],sizeof(float));
   //   } 
 
-    std::lock_guard<std::mutex> lock(m_frame_counter);
-    frame_counter++;
+    tcounter++;
   }    
   
   return 0;
@@ -418,20 +418,21 @@ void parse_args(int argc, char *argv[]){
 
 
 // Compute frame rate
-void *sample_tracker_stats(void *dummy){
-  uint64_t old_frame_counter;
-  {
-    std::lock_guard<std::mutex> lock(m_frame_counter);
-    old_frame_counter=frame_counter;
+void *rate_calculation(void *dummy){
+  using Clock=std::chrono::steady_clock;
+  constexpr auto period=std::chrono::seconds(1);
+  
+  uint64_t old_rcounter=rcounter,old_tcounter=tcounter;
+
+  for(auto next=Clock::now()+period;;next+=period){
+    std::this_thread::sleep_until(next);
+
+    rrate=static_cast<float>(rcounter-old_rcounter);
+    trate=static_cast<float>(tcounter-old_tcounter);
+    old_rcounter=rcounter;
+    old_tcounter=tcounter;
   }
-  for(;;){
-    {
-      std::lock_guard<std::mutex> lock(m_frame_counter);
-      frame_rate=(uint32_t)(frame_counter-old_frame_counter);
-      old_frame_counter=frame_counter;
-    }
-    sleep(1);
-  }  
+  return nullptr;
 }
 
 // Compute state machine statistics
@@ -474,6 +475,9 @@ void server_status(amjCom::Server server,amjCom::Status s){
   //<< s.statedescription() << std::endl;
 }
 
+void send_baselinenameconfig(amjCom::Session s){
+  amjCom::Packet p;
+}
 
 void server_session_receive(amjCom::Session s, amjCom::Packet &p){
   try{
@@ -493,7 +497,6 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
     read(p,version);
     // first verify FringeTrackerGUI has the right version
     {
-      std::string message;
       std::lock_guard<std::mutex> lock(m_ph);
       if(version!=pversion){
 	write(q,'B');
@@ -583,10 +586,10 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
 	StateMachinesConfig c;
 	c.read1(p.read(c.size1()));
 	c.read2(p.read(c.size2()));
+	amjLog::info("StateMachinesConfig: "+ftf::format(c,sm.config(),1));
 	if(!sm.config(c)){
 	  // Send BaselineNameConfig and return
 	};
-	amjLog::info("StateMachinesConfig: "+ftf::format(c,sm.config(),1));
 	sm.config(c);	
 	break;
       }
@@ -606,28 +609,26 @@ void server_session_receive(amjCom::Session s, amjCom::Packet &p){
       if(error)
 	break;
       read(p,cc);
-    }
+    } // while
     // respond with update packet
-    std::cout << "Sending U" << std::endl;
-    q.clear();
-    write(q,'U');
+    FringeTrackerStatus c;
     {
       std::lock_guard<std::mutex> lock(m_ph);
       if(ph.size()>0)
-	ph[0].time().write(q.write(ph[0].time().size()));
-      else{
-	amjTime t;
-	t.now().write(q.write(t.size()));
-      }
+	c.t=ph[0].time();
+      else
+	c.t=amjTime::Now();
+      c.version=pversion;
     }
-    write(q,'\0');
-    {
-      std::lock_guard<std::mutex> lock(m_frame_counter);
-      memcpy(q.write(sizeof(uint32_t)),&frame_rate,sizeof(uint32_t));      
-    }
+    c.runstate=static_cast<uint8_t>(runstate.load());
+    c.rrate=rrate;
+    c.trate=trate;
+    q.clear();
+    write(q,'U');
+    c.write(q.write(c.size()));
     // Need a lock on s
     s->send(q);
-  }
+  } // end if c=='B'
   else if(c=='P'){ // Send power spectra
     //std::lock_guard<std::mutex> lock(mutex_delaymachines);
     // uint32_t n=delaymachines.size();
