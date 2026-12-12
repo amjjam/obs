@@ -1,0 +1,9 @@
+cd ~/nomad/packages/obs/FringeTrackerGUI/designer
+mkdir -p build-test
+cd build-test
+qmake6 ../FringeTrackerDesigner.pro
+make -j4
+make install
+
+Installs designer plugin in obs/lib/widgets
+

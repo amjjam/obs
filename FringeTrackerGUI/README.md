@@ -1,9 +1,42 @@
-# FringeTrackerWidgets
+# FringeTrackerGUI
 
-This qmake project builds a static widget library for FringeTrackerGUI and a
-Qt Designer plugin. Both use the same panel implementations and Designer
-forms. Each panel has its own editable form under `widgets/`. The public
-widget classes are declared in `FringeTrackerPanels.H`.
+FringeTrackerGUI is the Qt Widgets application for configuring and controlling
+FringeTracker. The application and its Qt Designer plugin compile the same
+panel sources, using a shared qmake include file. A separate static widget
+library is no longer required.
+
+## Directory structure
+
+```text
+obs/
+├── protocol/
+│   ├── include/
+│   └── src/
+├── FringeTrackerGUI/
+│   ├── main.C
+│   ├── FringeTrackerGUI.C
+│   ├── FringeTrackerGUI.H
+│   ├── FringeTrackerGUI.pro
+│   ├── FringeTrackerGUI.ui
+│   ├── widgets/
+│   │   ├── FringeTrackerPanels.C
+│   │   ├── FringeTrackerPanels.H
+│   │   ├── Panels.pri
+│   │   ├── Protocol.pri
+│   │   └── *.ui
+│   └── designer/
+│       ├── FringeTrackerDesigner.pro
+│       └── FringeTrackerDesignerPlugin.cpp
+└── lib/
+    └── designer/
+        └── libFringeTrackerDesigner.so
+```
+
+The main application form is `FringeTrackerGUI.ui`. Each panel has its own
+editable form under `widgets/`, with its C++ implementation and public class
+declaration in `FringeTrackerPanels.C` and `FringeTrackerPanels.H`.
+
+## Panels
 
 | Panel | Controls |
 |---|---|
@@ -18,69 +51,94 @@ widget classes are declared in `FringeTrackerPanels.H`.
 | SnrSlidersPanel | Logarithmic found and lost SNR sliders for the selected baseline |
 | OutputPanel | Maximum delay or no maximum, gain, stride |
 
-## Build and load the Designer plugin
+## Build the application
 
-1. In Qt Creator, check **Help → About Qt Creator** for the Qt version and
-   compiler that built Creator. Build the plugin with a compatible desktop
-   Qt kit that includes the Qt 6 UiPlugin development module. For a
-   distribution-provided Qt 6 kit on Debian or Ubuntu, install
-   `qt6-tools-dev` if qmake reports an unknown `uiplugin` module.
-   For a Qt Online Installer kit, check for the module in that Qt
-   installation. The application kit can be different. Build the widget
-   library with the application kit too if needed.
-2. Unpack the project into `obs/FringeTrackerGUI/` and open
-   `FringeTrackerWidgets/FringeTrackerWidgets.pro`. With this layout, qmake
-   finds `FringeTrackerProtocol.H` in `obs/protocol/include`. If you move the
-   project or the protocol header, you can set `FRINGETRACKER_PROTOCOL_DIR`
-   in **Projects → Build Environment**. The project uses C++20.
-3. Build the project. The static library is in the build directory's
-   `widgets/` subdirectory and the plugin is in `designer/`.
-4. Close Qt Creator and start a new instance with the Designer plugin
-   search path set to the directory that directly contains the plugin
-   binary (`libFringeTrackerDesigner.so` on Linux).
+The project uses Qt 6, qmake, and C++20. From the `obs` directory, build the
+application in a fresh shadow build directory:
 
-   ```sh
-   qtcreator -designer-pluginpath "/path/to/widget-library-build/designer"
-   ```
-
-   This adds the directory for that Qt Creator session. You can put the
-   same command in your launcher. Use `qtcreator -help` to check which
-   options your version supports. The additive option requires Qt Creator
-   built with Qt 6.7 or later. If your version lists only
-   `-designer-qt-pluginpath`, use that with the same directory. It replaces
-   Designer's default plugin search path for that session.
-   With a form open in Design mode, check
-   **Tools → Form Editor → About Qt Widgets Designer Plugins** if the
-   **Fringe Tracker** group is absent from the Widget Box.
-5. Drag panels from **Fringe Tracker** into `FringeTrackerGUI.ui` and lay them
-   out with ordinary Designer layouts. Open the panel's individual `.ui`
-   file to change its internal layout. Rebuild the plugin and restart Creator
-   to see those layout changes in the main form.
-
-Qt's [Designer plugin setup guide](https://doc.qt.io/qtcreator/adding-plugins.html)
-covers plugin locations and Qt kit compatibility.
-
-## Link the GUI
-
-Remove the old standalone panel entries from the GUI's `SOURCES`, `HEADERS`,
-and `FORMS` lists. In the GUI's `.pro` file, set the widget library's build
-directory and include `LinkWidgets.pri`. This example uses
-`obs/FringeTrackerGUI/build-FringeTrackerWidgets` as the build directory.
-
-```qmake
-FRINGETRACKER_WIDGETS_BUILD_DIR = $$clean_path($$PWD/../build-FringeTrackerWidgets)
-include(../FringeTrackerWidgets/LinkWidgets.pri)
+```bash
+cd FringeTrackerGUI
+mkdir -p build-test
+cd build-test
+qmake6 ../FringeTrackerGUI.pro
+make -j4
 ```
 
-For existing promotions, change the header to `FringeTrackerPanels.H` and
-keep the same class and object names. Replace any old panel header includes
-in application code with `#include "FringeTrackerPanels.H"`.
+The default installation prefix is `/opt/obs`. Run `make install` if you want
+to install the application in the configured prefix's `bin/` directory.
+The application project accepts the existing qmake overrides `prefix`,
+`INC`, and `LIB` for installation and dependencies.
 
-The available protocol copy uses `PowerSpectrumSmoothingConfig`. If your
-header names it `PowerSpectrumSmoothConfig`, set
+## Build and install the Designer plugin
+
+Build the plugin with a Qt 6 desktop kit compatible with the Qt version and
+compiler used to build Qt Creator (see **Help → About Qt Creator**). The kit
+must include Qt's UiPlugin development module. For a distribution-provided
+Qt 6 kit on Debian or Ubuntu, `qt6-tools-dev` may be needed if qmake reports
+an unknown `uiplugin` module.
+
+From the `obs` directory:
+
+```bash
+cd FringeTrackerGUI/designer
+mkdir -p build-test
+cd build-test
+qmake6 ../FringeTrackerDesigner.pro
+make -j4
+make install
+```
+
+The plugin is installed in `obs/lib/designer/`, alongside the other OBS
+Designer plugins. Its Linux filename is `libFringeTrackerDesigner.so`.
+
+## Open the project in Qt Creator
+
+Close any existing Qt Creator instance first. From the
+`obs/FringeTrackerGUI` directory, run:
+
+```bash
+qtcreator -designer-pluginpath ../lib/designer FringeTrackerGUI.pro
+```
+
+This is the Designer plugin path, not the application library path.
+Open `FringeTrackerGUI.ui` in Design mode. The panels should appear in the
+**Fringe Tracker** group in the Widget Box. If necessary, check
+**Tools → Form Editor → About Qt Widgets Designer Plugins** with a form
+open in Design mode.
+
+Drag panels into the main form and arrange them using ordinary Designer
+layouts. Open an individual panel's `.ui` file to change its internal
+layout. After changing a panel, rebuild both the application and the
+Designer plugin, reinstall the plugin, and restart Qt Creator.
+
+Use fresh shadow build directories after moving files or changing qmake
+project definitions. A Makefile from the old nested directory structure can
+contain invalid dependencies on generated `ui_*.h` or moc files.
+
+## Shared widget build definitions
+
+Both the application and the Designer plugin include `widgets/Panels.pri`:
+
+- `FringeTrackerGUI.pro` includes `widgets/Panels.pri`.
+- `designer/FringeTrackerDesigner.pro` includes `../widgets/Panels.pri`.
+
+The include file supplies the panel sources, headers, Designer forms, and
+include path. It includes `Protocol.pri` to configure access to the
+FringeTracker protocol headers. No separate widget-library build or
+`LinkWidgets.pri` is needed.
+
+By default, qmake finds `FringeTrackerProtocol.H` in
+`obs/protocol/include/`. Use `FRINGETRACKER_PROTOCOL_DIR` in the qmake
+configuration or build environment to override this location if needed.
+
+If the protocol names the smoothing configuration
+`PowerSpectrumSmoothConfig` instead of `PowerSpectrumSmoothingConfig`, set
 `FRINGETRACKER_SMOOTH_CONFIG=PowerSpectrumSmoothConfig` in both build
-environments (or in a shared qmake configuration). Use the same protocol
-header when building the library and the GUI.
+environments. The application and Designer plugin must use consistent
+protocol definitions.
+
+For existing custom widget promotions, use `FringeTrackerPanels.H` as the
+header, keeping the same class and object names.
 
 ## Connect the panels
 
@@ -127,7 +185,7 @@ Pass the decoded `BaselineNameConfig` to
 starts empty. Each name packet sets the row count, order, and names. It also
 resets the row thresholds to SNR found 10.00 and SNR lost 5.00, checks every
 Track box, and restores the shared T found and T lost defaults of 3 and 10.
-The reset is silent. Pass later `StateMachinesConfig` messages to
+Pass later `StateMachinesConfig` messages to
 `setConfig()` to refresh the displayed values. The panel accepts a config
 with the same baseline count and checks the phasor version when that struct
 has a `version` member. If a received config has different timing values for

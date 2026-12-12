@@ -1,0 +1,5 @@
+cd ~/nomad/packages/obs/FringeTrackerGUI
+mkdir -p build-test
+cd build-test
+qmake6 ../FringeTrackerGUI.pro
+make -j4
