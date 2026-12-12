@@ -484,6 +484,7 @@ void StateMachinesPanel::config(const BaselineNameConfig& cfg){
     ui->tLost->setValue(defaultBaseline.TLost);
   }
   refreshBaselines();
+  emit configEdited();
 }
 
 void StateMachinesPanel::setConfig(const StateMachinesConfig& cfg){
