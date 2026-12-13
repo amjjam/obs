@@ -405,7 +405,8 @@ size_t FringeTrackerStatus::write(uint8_t *pp){
 
 size_t FringeTrackerStatus::read(uint8_t *pp){
   uint8_t *p=pp;
-  if(uint8_t tt=*p; tt!=FRINGETRACKERSTATUS)
+  uint8_t tt=*p;
+  if(tt!=FRINGETRACKERSTATUS)
     throw std::runtime_error(std::format("Invalid sync byte for struct FringeTrackerStatus. Expected 0x{:02X}, got 0x{:02X}",FRINGETRACKERSTATUS,tt));
   p+=sizeof(uint8_t);
   t.read(p); p+=t.size();

@@ -212,11 +212,13 @@ struct OutputConfig{
   size_t read(uint8_t *);
 };
 
+enum class RunState: uint8_t{Running=1,Stopped=2};
+
 #define FRINGETRACKERSTATUS 0X0D
 struct FringeTrackerStatus{
   amjTime t; // time of last phasors set, or current time if stopped
   int32_t version; // phasors version
-  uint8_t runstate; // Stopped or running
+  RunState runstate; // Stopped or running
   float rrate; // phasors set received per second from DataProcessor
   float trate; // movement sent per second to delay lines
   size_t size();
