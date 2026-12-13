@@ -5,6 +5,7 @@
 #include <qcustomplot.h>
 
 #include <amjQCom.H>
+#include <amjWidgets.H>
 
 #include <amjCom/amjCom.H>
 #include <amjCom/amjComTCP.H>

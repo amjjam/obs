@@ -8,7 +8,12 @@
 std::mutex mutex_ps, mutex_rate_counter;
 
 PowerSpectrumViewer::PowerSpectrumViewer(QWidget *parent)
-  : QMainWindow(parent), ui(new Ui::PowerSpectrumViewer),port(27006),rate_counter(0){
+  : QMainWindow(parent), ui(new Ui::PowerSpectrumViewer),
+    serverEntry(new amjQCom::ServerEntry),
+    timeDisplay(new amjWidgets::TimeDisplay), messages(new amjQLog), ......
+
+    port(27006),
+    rate_counter(0) {
   ui->setupUi(this);
 
   timeLabel= new QLabel("Date and Time");
