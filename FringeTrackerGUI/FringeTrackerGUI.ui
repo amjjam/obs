@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>FringeTrackerGUI</class>
- <widget class="QMainWindow" name="FringeTrackerGUI">
+ <widget class="QWidget" name="FringeTrackerGUI">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -13,112 +13,115 @@
   <property name="windowTitle">
    <string>FringeTrackerGUI</string>
   </property>
-  <widget class="QWidget" name="centralwidget">
-   <layout class="QGridLayout" name="gridLayout_8">
-    <item row="2" column="2">
-     <widget class="StateMachinesPanel" name="stateMachinesPanel" native="true"/>
-    </item>
-    <item row="3" column="2" colspan="2">
-     <widget class="Line" name="line_9">
-      <property name="orientation">
-       <enum>Qt::Orientation::Horizontal</enum>
-      </property>
-     </widget>
-    </item>
-    <item row="1" column="2" colspan="2">
-     <widget class="Line" name="line">
-      <property name="orientation">
-       <enum>Qt::Orientation::Horizontal</enum>
-      </property>
-     </widget>
-    </item>
-    <item row="2" column="3">
-     <widget class="SnrSlidersPanel" name="snrSlidersPanel" native="true"/>
-    </item>
-    <item row="0" column="2" colspan="2">
-     <layout class="QHBoxLayout" name="control">
-      <item>
-       <widget class="Line" name="line_8">
-        <property name="orientation">
-         <enum>Qt::Orientation::Vertical</enum>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="FringeTrackerCommandPanel" name="fringeTrackerCommandPanel" native="true"/>
-      </item>
-     </layout>
-    </item>
-    <item row="4" column="2">
-     <widget class="OutputPanel" name="outputPanel" native="true"/>
-    </item>
-    <item row="0" column="0" rowspan="5">
-     <layout class="QVBoxLayout" name="verticalLayout">
-      <item>
-       <widget class="PhasorsAveragePanel" name="phasorsAveragePanel" native="true"/>
-      </item>
-      <item>
-       <widget class="Line" name="line_6">
-        <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="CalcPowerSpectrumPanel" name="calcPowerSpectrumPanel" native="true"/>
-      </item>
-      <item>
-       <widget class="Line" name="line_4">
-        <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="PowerSpectrumAveragePanel" name="powerSpectrumAveragePanel" native="true"/>
-      </item>
-      <item>
-       <widget class="Line" name="line_3">
-        <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="PowerSpectrumSmoothPanel" name="powerSpectrumSmoothPanel" native="true"/>
-      </item>
-      <item>
-       <widget class="Line" name="line_5">
-        <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="AnalyzePowerSpectrumPanel" name="analyzePowerSpectrumPanel" native="true"/>
-      </item>
-      <item>
-       <widget class="Line" name="line_10">
-        <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="DelayFilterPanel" name="delayFilterPanel" native="true"/>
-      </item>
-     </layout>
-    </item>
-    <item row="0" column="1" rowspan="5">
-     <widget class="Line" name="line_2">
-      <property name="orientation">
-       <enum>Qt::Orientation::Vertical</enum>
-      </property>
-     </widget>
-    </item>
-   </layout>
-  </widget>
-  <widget class="QStatusBar" name="statusbar"/>
+  <layout class="QGridLayout" name="gridLayout_8">
+   <item row="2" column="2">
+    <widget class="StateMachinesPanel" name="stateMachinesPanel"/>
+   </item>
+   <item row="3" column="2" colspan="2">
+    <widget class="Line" name="line_9">
+     <property name="orientation">
+      <enum>Qt::Orientation::Horizontal</enum>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="2" colspan="2">
+    <widget class="Line" name="line">
+     <property name="orientation">
+      <enum>Qt::Orientation::Horizontal</enum>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="3">
+    <widget class="SnrSlidersPanel" name="snrSlidersPanel"/>
+   </item>
+   <item row="0" column="2" colspan="2">
+    <layout class="QHBoxLayout" name="control">
+     <item>
+      <widget class="Line" name="line_8">
+       <property name="orientation">
+        <enum>Qt::Orientation::Vertical</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QWidget" name="serverEntryHost" native="true"/>
+     </item>
+     <item>
+      <widget class="QWidget" name="updateTimerHost" native="true"/>
+     </item>
+     <item>
+      <widget class="FringeTrackerCommandPanel" name="fringeTrackerCommandPanel"/>
+     </item>
+    </layout>
+   </item>
+   <item row="4" column="2">
+    <widget class="OutputPanel" name="outputPanel"/>
+   </item>
+   <item row="0" column="0" rowspan="5">
+    <layout class="QVBoxLayout" name="verticalLayout">
+     <item>
+      <widget class="PhasorsAveragePanel" name="phasorsAveragePanel"/>
+     </item>
+     <item>
+      <widget class="Line" name="line_6">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="CalcPowerSpectrumPanel" name="calcPowerSpectrumPanel"/>
+     </item>
+     <item>
+      <widget class="Line" name="line_4">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="PowerSpectrumAveragePanel" name="powerSpectrumAveragePanel"/>
+     </item>
+     <item>
+      <widget class="Line" name="line_3">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="PowerSpectrumSmoothPanel" name="powerSpectrumSmoothPanel"/>
+     </item>
+     <item>
+      <widget class="Line" name="line_5">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="AnalyzePowerSpectrumPanel" name="analyzePowerSpectrumPanel"/>
+     </item>
+     <item>
+      <widget class="Line" name="line_10">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="DelayFilterPanel" name="delayFilterPanel"/>
+     </item>
+    </layout>
+   </item>
+   <item row="0" column="1" rowspan="5">
+    <widget class="Line" name="line_2">
+     <property name="orientation">
+      <enum>Qt::Orientation::Vertical</enum>
+     </property>
+    </widget>
+   </item>
+  </layout>
  </widget>
  <customwidgets>
   <customwidget>

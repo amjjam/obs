@@ -27,6 +27,10 @@ LIBS += $${LIB} -lamjCom -lamjQCom -lamjWidgets -lamjTime \
 
 include($$PWD/widgets/Panels.pri)
 
+include(../widgets/ObsStatusBar/ObsStatusBar.pri)
+include(../widgets/ObsMainWindow/ObsMainWindow.pri)
+
+
 INCLUDEPATH += $${INC}
 
 target.path = $${prefix}/bin
