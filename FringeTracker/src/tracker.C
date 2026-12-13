@@ -163,7 +163,6 @@ std::atomic<float> trate{0};
 void *rate_calculation(void *);
 
 // Run state
-enum class RunState: uint8_t{Running=1,Stopped=2};
 std::atomic<RunState> runstate=RunState::Running;
 
 int main(int argc, char *argv[]){
